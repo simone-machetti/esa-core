@@ -115,8 +115,11 @@ Three things have to be in place before the first `make` command, in this order.
 | OpenSTA     | timing and power analysis                                                                          | 2.7.0                |
 | OpenROAD    | place-and-route                                                                                    | 26Q1                 |
 | KLayout     | the last place-and-route stage, the DEF-to-GDS merge; 0.28 or later, a system-wide install is fine | 0.30.9               |
+| RISC-V GCC  | compiling the programs the core runs in simulation; bare-metal, multilib (rv32 and rv64)           | 15.2.0 (xPack)       |
 
 Without KLayout the flow still produces the routed DEF and ODB, and stops with a clear error at the GDS stage.
+
+The RISC-V toolchain is the prebuilt [xPack GNU RISC-V Embedded GCC](https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack/releases) (`riscv-none-elf-gcc`): download the `linux-x64` archive and unpack it into its install dir. The shared flow does not call it; the project's software build does.
 
 **2. Get the PDK.** `PDK_HOME` is a checkout of the [asap7-smic-n3-beol](https://github.com/simone-machetti/asap7-smic-n3-beol) platform repository: ASAP7's cell library under `vendor/asap7`, and one metal stack per variant under `beol/<name>` (see the `BEOL` parameter). It is ready to use as cloned:
 
@@ -130,6 +133,7 @@ git clone https://github.com/simone-machetti/asap7-smic-n3-beol.git /opt/pdks/as
 | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `EDA_HOME`                                                                          | Root holding the EDA tool installs.                                                                                                                               |
 | `VERILATOR_HOME`, `YOSYS_HOME`, `YOSYS_SLANG_HOME`, `OPENSTA_HOME`, `OPENROAD_HOME` | Per-tool install dirs (conventionally `$EDA_HOME/<tool>`); each tool's `bin/` must be on `PATH`.                                                                  |
+| `RISCV_HOME`                                                                        | Install dir of the RISC-V toolchain (conventionally `$EDA_HOME/riscv`); its `bin/` must be on `PATH`.                                                             |
 | `PDK_HOME`                                                                          | Checkout of the platform repository of step 2: the cell library under `vendor/asap7`, one metal stack per variant under `beol/<name>` (see the `BEOL` parameter). |
 
 A minimal `~/.bashrc` block — add this and adjust the two roots (`EDA_HOME` and `PDK_HOME`) to your machine:
@@ -143,6 +147,10 @@ export YOSYS_SLANG_HOME=$EDA_HOME/yosys-slang
 export OPENSTA_HOME=$EDA_HOME/opensta
 export OPENROAD_HOME=$EDA_HOME/openroad
 export PATH=$VERILATOR_HOME/bin:$YOSYS_HOME/bin:$YOSYS_SLANG_HOME/bin:$OPENSTA_HOME/bin:$OPENROAD_HOME/bin:$PATH
+
+# --- RISC-V bare-metal toolchain ---
+export RISCV_HOME=$EDA_HOME/riscv
+export PATH=$RISCV_HOME/bin:$PATH
 
 # --- PDK ---
 export PDK_HOME=/opt/pdks/asap7-smic-n3-beol
