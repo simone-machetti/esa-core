@@ -1,0 +1,14 @@
+# -----------------------------------------------------------------------------
+# Author: Simone Machetti
+# SPDX-License-Identifier: Apache-2.0
+# -----------------------------------------------------------------------------
+
+/tmp
+/tmp_doc
+/projects/*/sim
+/projects/*/imp
+__pycache__
+.direnv
+.envrc
+.obsidian/
+*.lock.hjson
