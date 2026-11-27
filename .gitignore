@@ -11,4 +11,3 @@ __pycache__
 .direnv
 .envrc
 .obsidian/
-*.lock.hjson
