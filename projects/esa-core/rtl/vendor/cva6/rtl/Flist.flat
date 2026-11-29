@@ -1,5 +1,5 @@
 // File list of top_cva6: every source file under rtl/, in the compile order of
-// upstream's core/Flist.cva6. Set CVA6_FLAT_DIR to the root of this branch.
+// upstream's core/Flist.cva6. Set CVA6_FLAT_DIR to the root of the repository.
 
 +incdir+${CVA6_FLAT_DIR}/rtl
 

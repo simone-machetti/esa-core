@@ -9,12 +9,11 @@
 
   upstream: {
     url: "git@github.com:simone-machetti/cva6.git",
-    rev: "02194e3f57b40ed1005c05fb312d0c5dfb59097a",
+    rev: "da4f7f4b2271c56a311d410640f47a9147eb8c5c",
   },
 
   mapping: [
-    { from: "rtl",                to: "rtl" },
-    { from: "flatten/Flist.flat", to: "flatten/Flist.flat" },
-    { from: "tb/cva6_rvfi.sv",    to: "tb/cva6_rvfi.sv" },
+    { from: "rtl",             to: "rtl" },
+    { from: "tb/cva6_rvfi.sv", to: "tb/cva6_rvfi.sv" },
   ],
 }
