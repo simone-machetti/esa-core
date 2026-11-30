@@ -9,6 +9,8 @@
 #   by a .vendor.hjson file: it clones the upstream at the pinned revision,
 #   copies the mapped files and folders into the target folder, applies the
 #   local patches if any, and records the imported revision in a lock file.
+#   With a mapping whose items name no patch folder, the patches of patch_dir
+#   are applied to the whole target folder, once everything is copied.
 #   Derived from the vendor tool of lowRISC (Copyright lowRISC contributors,
 #   Apache-2.0).
 # -----------------------------------------------------------------------------
@@ -309,10 +311,7 @@ class Desc:
                             "and mapping at the same time (see issue #2317).")
 
         if self.mapping is not None:
-            if self.patch_dir is not None:
-                if not self.mapping.has_patch_dir():
-                    raise JsonError(path, 'Has patch_dir, but no mapping item uses it.')
-            else:
+            if self.patch_dir is None:
                 if self.mapping.has_patch_dir():
                     raise JsonError(path,
                                     'Has a mapping item with a patch directory, '
@@ -356,6 +355,12 @@ class Desc:
                                       self.target_dir,
                                       self.exclude_from_upstream,
                                       self.patch_dir)
+
+        if (self.mapping is not None and self.patch_dir is not None
+                and not self.mapping.has_patch_dir()):
+            for patch in sorted(self.patch_dir.glob('*.patch')):
+                log.info("Applying patch {} at {}".format(patch, self.target_dir))
+                Mapping1.apply_patch(self.target_dir, patch)
 
 def refresh_patches(desc):
     if desc.patch_repo is None:

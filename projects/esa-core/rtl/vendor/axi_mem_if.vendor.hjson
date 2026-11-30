@@ -1,0 +1,18 @@
+// -----------------------------------------------------------------------------
+// Author: Simone Machetti
+// SPDX-License-Identifier: Apache-2.0
+// -----------------------------------------------------------------------------
+
+{
+  name: "axi_mem_if",
+  target_dir: "axi_mem_if",
+
+  upstream: {
+    url: "https://github.com/pulp-platform/axi_mem_if.git",
+    rev: "b494701501886ad71ba0c128560cc371610bcf1a",
+  },
+
+  mapping: [
+    { from: "src/axi2mem.sv", to: "axi2mem.sv" },
+  ],
+}

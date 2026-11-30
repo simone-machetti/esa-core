@@ -1,0 +1,54 @@
+// -----------------------------------------------------------------------------
+// Author: Simone Machetti
+// SPDX-License-Identifier: Apache-2.0
+// -----------------------------------------------------------------------------
+
+{
+  name: "cvfpu",
+  target_dir: "cvfpu",
+
+  upstream: {
+    url: "https://github.com/openhwgroup/cvfpu.git",
+    rev: "3eb6afeab2cb33f7d8689222955d0171aeb3a801",
+  },
+
+  mapping: [
+    { from: "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_ctrl.v",                    to: "ct_vfdsu_ctrl.v" },
+    { from: "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_double.v",                  to: "ct_vfdsu_double.v" },
+    { from: "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_ff1.v",                     to: "ct_vfdsu_ff1.v" },
+    { from: "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_pack.v",                    to: "ct_vfdsu_pack.v" },
+    { from: "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_prepare.v",                 to: "ct_vfdsu_prepare.v" },
+    { from: "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_round.v",                   to: "ct_vfdsu_round.v" },
+    { from: "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_scalar_dp.v",               to: "ct_vfdsu_scalar_dp.v" },
+    { from: "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_srt.v",                     to: "ct_vfdsu_srt.v" },
+    { from: "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_srt_radix16_bound_table.v", to: "ct_vfdsu_srt_radix16_bound_table.v" },
+    { from: "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_srt_radix16_with_sqrt.v",   to: "ct_vfdsu_srt_radix16_with_sqrt.v" },
+    { from: "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_top.v",                     to: "ct_vfdsu_top.v" },
+    { from: "src/fpnew_cast_multi.sv",                                                               to: "fpnew_cast_multi.sv" },
+    { from: "src/fpnew_classifier.sv",                                                               to: "fpnew_classifier.sv" },
+    { from: "src/fpnew_divsqrt_multi.sv",                                                            to: "fpnew_divsqrt_multi.sv" },
+    { from: "src/fpnew_divsqrt_th_32.sv",                                                            to: "fpnew_divsqrt_th_32.sv" },
+    { from: "src/fpnew_divsqrt_th_64_multi.sv",                                                      to: "fpnew_divsqrt_th_64_multi.sv" },
+    { from: "src/fpnew_fma.sv",                                                                      to: "fpnew_fma.sv" },
+    { from: "src/fpnew_fma_multi.sv",                                                                to: "fpnew_fma_multi.sv" },
+    { from: "src/fpnew_noncomp.sv",                                                                  to: "fpnew_noncomp.sv" },
+    { from: "src/fpnew_opgroup_block.sv",                                                            to: "fpnew_opgroup_block.sv" },
+    { from: "src/fpnew_opgroup_fmt_slice.sv",                                                        to: "fpnew_opgroup_fmt_slice.sv" },
+    { from: "src/fpnew_opgroup_multifmt_slice.sv",                                                   to: "fpnew_opgroup_multifmt_slice.sv" },
+    { from: "src/fpnew_pkg.sv",                                                                      to: "fpnew_pkg.sv" },
+    { from: "src/fpnew_rounding.sv",                                                                 to: "fpnew_rounding.sv" },
+    { from: "src/fpnew_top.sv",                                                                      to: "fpnew_top.sv" },
+    { from: "vendor/openc910/C910_RTL_FACTORY/gen_rtl/clk/rtl/gated_clk_cell.v",                     to: "gated_clk_cell.v" },
+    { from: "vendor/opene906/E906_RTL_FACTORY/gen_rtl/fdsu/rtl/pa_fdsu_ctrl.v",                      to: "pa_fdsu_ctrl.v" },
+    { from: "vendor/opene906/E906_RTL_FACTORY/gen_rtl/fdsu/rtl/pa_fdsu_ff1.v",                       to: "pa_fdsu_ff1.v" },
+    { from: "vendor/opene906/E906_RTL_FACTORY/gen_rtl/fdsu/rtl/pa_fdsu_pack_single.v",               to: "pa_fdsu_pack_single.v" },
+    { from: "vendor/opene906/E906_RTL_FACTORY/gen_rtl/fdsu/rtl/pa_fdsu_prepare.v",                   to: "pa_fdsu_prepare.v" },
+    { from: "vendor/opene906/E906_RTL_FACTORY/gen_rtl/fdsu/rtl/pa_fdsu_round_single.v",              to: "pa_fdsu_round_single.v" },
+    { from: "vendor/opene906/E906_RTL_FACTORY/gen_rtl/fdsu/rtl/pa_fdsu_special.v",                   to: "pa_fdsu_special.v" },
+    { from: "vendor/opene906/E906_RTL_FACTORY/gen_rtl/fdsu/rtl/pa_fdsu_srt_single.v",                to: "pa_fdsu_srt_single.v" },
+    { from: "vendor/opene906/E906_RTL_FACTORY/gen_rtl/fdsu/rtl/pa_fdsu_top.v",                       to: "pa_fdsu_top.v" },
+    { from: "vendor/opene906/E906_RTL_FACTORY/gen_rtl/fpu/rtl/pa_fpu_dp.v",                          to: "pa_fpu_dp.v" },
+    { from: "vendor/opene906/E906_RTL_FACTORY/gen_rtl/fpu/rtl/pa_fpu_frbus.v",                       to: "pa_fpu_frbus.v" },
+    { from: "vendor/opene906/E906_RTL_FACTORY/gen_rtl/fpu/rtl/pa_fpu_src_type.v",                    to: "pa_fpu_src_type.v" },
+  ],
+}

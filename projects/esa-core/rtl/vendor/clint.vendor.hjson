@@ -1,0 +1,20 @@
+// -----------------------------------------------------------------------------
+// Author: Simone Machetti
+// SPDX-License-Identifier: Apache-2.0
+// -----------------------------------------------------------------------------
+
+{
+  name: "clint",
+  target_dir: "clint",
+
+  upstream: {
+    url: "https://github.com/pulp-platform/clint.git",
+    rev: "fc7a1ae5ddbbbc76e5c71c3b184e50162b07d5ac",
+  },
+
+  mapping: [
+    { from: "src/clint.sv",         to: "clint.sv" },
+    { from: "src/clint_reg.sv",     to: "clint_reg.sv" },
+    { from: "src/clint_reg_pkg.sv", to: "clint_reg_pkg.sv" },
+  ],
+}

@@ -1,0 +1,29 @@
+// -----------------------------------------------------------------------------
+// Author: Simone Machetti
+// SPDX-License-Identifier: Apache-2.0
+// -----------------------------------------------------------------------------
+
+{
+  name: "apb_uart",
+  target_dir: "apb_uart",
+
+  upstream: {
+    url: "https://github.com/pulp-platform/apb_uart.git",
+    rev: "6c7dde3d749ac8274377745c105da8c8b8cd27c6",
+  },
+
+  mapping: [
+    { from: "src/apb_uart.sv",          to: "apb_uart.sv" },
+    { from: "src/slib_clock_div.sv",    to: "slib_clock_div.sv" },
+    { from: "src/slib_counter.sv",      to: "slib_counter.sv" },
+    { from: "src/slib_edge_detect.sv",  to: "slib_edge_detect.sv" },
+    { from: "src/slib_fifo.sv",         to: "slib_fifo.sv" },
+    { from: "src/slib_input_filter.sv", to: "slib_input_filter.sv" },
+    { from: "src/slib_input_sync.sv",   to: "slib_input_sync.sv" },
+    { from: "src/slib_mv_filter.sv",    to: "slib_mv_filter.sv" },
+    { from: "src/uart_baudgen.sv",      to: "uart_baudgen.sv" },
+    { from: "src/uart_interrupt.sv",    to: "uart_interrupt.sv" },
+    { from: "src/uart_receiver.sv",     to: "uart_receiver.sv" },
+    { from: "src/uart_transmitter.sv",  to: "uart_transmitter.sv" },
+  ],
+}

@@ -1,0 +1,20 @@
+// -----------------------------------------------------------------------------
+// Author: Simone Machetti
+// SPDX-License-Identifier: Apache-2.0
+// -----------------------------------------------------------------------------
+
+{
+  name: "cva6_rvfi",
+  target_dir: "cva6_rvfi",
+
+  upstream: {
+    url: "https://github.com/openhwgroup/cva6.git",
+    rev: "90790e9061b359875a286ff2d7198b08e5f61819",
+  },
+
+  patch_dir: "patches/cva6_rvfi",
+
+  mapping: [
+    { from: "core/cva6_rvfi.sv", to: "cva6_rvfi.sv" },
+  ],
+}

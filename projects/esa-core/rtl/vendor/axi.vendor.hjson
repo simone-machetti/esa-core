@@ -1,0 +1,27 @@
+// -----------------------------------------------------------------------------
+// Author: Simone Machetti
+// SPDX-License-Identifier: Apache-2.0
+// -----------------------------------------------------------------------------
+
+{
+  name: "axi",
+  target_dir: "axi",
+
+  upstream: {
+    url: "https://github.com/pulp-platform/axi.git",
+    rev: "697f13ff67153a5243e347f2d1992a125018b6c2",
+  },
+
+  mapping: [
+    { from: "include/axi/assign.svh",  to: "assign.svh" },
+    { from: "src/axi_atop_filter.sv",  to: "axi_atop_filter.sv" },
+    { from: "src/axi_demux.sv",        to: "axi_demux.sv" },
+    { from: "src/axi_err_slv.sv",      to: "axi_err_slv.sv" },
+    { from: "src/axi_id_prepend.sv",   to: "axi_id_prepend.sv" },
+    { from: "src/axi_intf.sv",         to: "axi_intf.sv" },
+    { from: "src/axi_mux.sv",          to: "axi_mux.sv" },
+    { from: "src/axi_pkg.sv",          to: "axi_pkg.sv" },
+    { from: "src/axi_xbar.sv",         to: "axi_xbar.sv" },
+    { from: "include/axi/typedef.svh", to: "typedef.svh" },
+  ],
+}

@@ -1,0 +1,18 @@
+// -----------------------------------------------------------------------------
+// Author: Simone Machetti
+// SPDX-License-Identifier: Apache-2.0
+// -----------------------------------------------------------------------------
+
+{
+  name: "axi2apb",
+  target_dir: "axi2apb",
+
+  upstream: {
+    url: "https://github.com/pulp-platform/axi2apb.git",
+    rev: "53e7b9f1b16e3f4d4aadc8fbf880d05879f54fe8",
+  },
+
+  mapping: [
+    { from: "src/axi2apb_64_32.sv", to: "axi2apb_64_32.sv" },
+  ],
+}

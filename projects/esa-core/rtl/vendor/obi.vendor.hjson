@@ -1,0 +1,18 @@
+// -----------------------------------------------------------------------------
+// Author: Simone Machetti
+// SPDX-License-Identifier: Apache-2.0
+// -----------------------------------------------------------------------------
+
+{
+  name: "obi",
+  target_dir: "obi",
+
+  upstream: {
+    url: "https://github.com/pulp-platform/obi.git",
+    rev: "c2141a653c755461ff44f61d12aeb5d99fc8e760",
+  },
+
+  mapping: [
+    { from: "src/obi_pkg.sv", to: "obi_pkg.sv" },
+  ],
+}

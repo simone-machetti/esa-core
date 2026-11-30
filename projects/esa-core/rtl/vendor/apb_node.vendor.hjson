@@ -1,0 +1,18 @@
+// -----------------------------------------------------------------------------
+// Author: Simone Machetti
+// SPDX-License-Identifier: Apache-2.0
+// -----------------------------------------------------------------------------
+
+{
+  name: "apb_node",
+  target_dir: "apb_node",
+
+  upstream: {
+    url: "https://github.com/pulp-platform/apb_node.git",
+    rev: "157e5f00a37440d53f2e5b3aabfc9d454530e688",
+  },
+
+  mapping: [
+    { from: "src/apb_node.sv", to: "apb_node.sv" },
+  ],
+}

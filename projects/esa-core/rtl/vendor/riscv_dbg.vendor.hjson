@@ -1,0 +1,27 @@
+// -----------------------------------------------------------------------------
+// Author: Simone Machetti
+// SPDX-License-Identifier: Apache-2.0
+// -----------------------------------------------------------------------------
+
+{
+  name: "riscv_dbg",
+  target_dir: "riscv_dbg",
+
+  upstream: {
+    url: "https://github.com/pulp-platform/riscv-dbg.git",
+    rev: "e19d69efe7d7e4da6c25ed91d5e7f501ab52dd68",
+  },
+
+  mapping: [
+    { from: "debug_rom/debug_rom.sv",             to: "debug_rom.sv" },
+    { from: "debug_rom/debug_rom_one_scratch.sv", to: "debug_rom_one_scratch.sv" },
+    { from: "src/dm_csrs.sv",                     to: "dm_csrs.sv" },
+    { from: "src/dm_mem.sv",                      to: "dm_mem.sv" },
+    { from: "src/dm_pkg.sv",                      to: "dm_pkg.sv" },
+    { from: "src/dm_sba.sv",                      to: "dm_sba.sv" },
+    { from: "src/dm_top.sv",                      to: "dm_top.sv" },
+    { from: "src/dmi_cdc.sv",                     to: "dmi_cdc.sv" },
+    { from: "src/dmi_jtag.sv",                    to: "dmi_jtag.sv" },
+    { from: "src/dmi_jtag_tap.sv",                to: "dmi_jtag_tap.sv" },
+  ],
+}

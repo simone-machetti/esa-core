@@ -1,0 +1,19 @@
+// -----------------------------------------------------------------------------
+// Author: Simone Machetti
+// SPDX-License-Identifier: Apache-2.0
+// -----------------------------------------------------------------------------
+
+{
+  name: "apb",
+  target_dir: "apb",
+
+  upstream: {
+    url: "https://github.com/pulp-platform/apb.git",
+    rev: "77ddf073f194d44b9119949d2421be59789e69ae",
+  },
+
+  mapping: [
+    { from: "src/apb_pkg.sv",          to: "apb_pkg.sv" },
+    { from: "include/apb/typedef.svh", to: "typedef.svh" },
+  ],
+}

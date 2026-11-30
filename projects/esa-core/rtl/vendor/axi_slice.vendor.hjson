@@ -1,0 +1,23 @@
+// -----------------------------------------------------------------------------
+// Author: Simone Machetti
+// SPDX-License-Identifier: Apache-2.0
+// -----------------------------------------------------------------------------
+
+{
+  name: "axi_slice",
+  target_dir: "axi_slice",
+
+  upstream: {
+    url: "https://github.com/pulp-platform/axi_slice.git",
+    rev: "aae8ca49dcfbfa8e44e1938a2e4a768db83006cb",
+  },
+
+  mapping: [
+    { from: "src/axi_ar_buffer.sv",    to: "axi_ar_buffer.sv" },
+    { from: "src/axi_aw_buffer.sv",    to: "axi_aw_buffer.sv" },
+    { from: "src/axi_b_buffer.sv",     to: "axi_b_buffer.sv" },
+    { from: "src/axi_r_buffer.sv",     to: "axi_r_buffer.sv" },
+    { from: "src/axi_single_slice.sv", to: "axi_single_slice.sv" },
+    { from: "src/axi_w_buffer.sv",     to: "axi_w_buffer.sv" },
+  ],
+}

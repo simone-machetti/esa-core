@@ -1,0 +1,84 @@
+// -----------------------------------------------------------------------------
+// Author: Simone Machetti
+// SPDX-License-Identifier: Apache-2.0
+//
+// Description:
+//   Bus subsystem of top_system: the AXI4 crossbar. It connects the masters
+//   (the CPU and the debug module) to the slaves (debug memory, boot ROM, APB
+//   peripherals and RAM), routing each access by the address rules built from
+//   the memory map of top_system_pkg. The three peripherals share one slave
+//   port. An access to an address outside the map is answered with a bus error
+//   by the error slave inside the crossbar.
+// -----------------------------------------------------------------------------
+
+`timescale 1 ns/1 ps
+
+module bus_subsystem
+    import top_system_pkg::*;
+    import top_system_bus_pkg::*;
+(
+    input  logic                            clk_i,
+    input  logic                            rst_ni,
+    input  axi_mst_req_t  [NUM_MASTERS-1:0] mst_req_i,
+    output axi_mst_resp_t [NUM_MASTERS-1:0] mst_resp_o,
+    output axi_slv_req_t  [ NUM_SLAVES-1:0] slv_req_o,
+    input  axi_slv_resp_t [ NUM_SLAVES-1:0] slv_resp_i
+);
+
+    localparam int NUM_RULES = 6;
+
+    localparam axi_pkg::xbar_cfg_t CFG = '{
+        NoSlvPorts:         NUM_MASTERS,
+        NoMstPorts:         NUM_SLAVES,
+        MaxMstTrans:        1,
+        MaxSlvTrans:        1,
+        FallThrough:        1'b0,
+        LatencyMode:        axi_pkg::NO_LATENCY,
+        AxiIdWidthSlvPorts: AXI_ID_WIDTH_MST,
+        AxiIdUsedSlvPorts:  AXI_ID_WIDTH_MST,
+        UniqueIds:          1'b0,
+        AxiAddrWidth:       AXI_ADDR_WIDTH,
+        AxiDataWidth:       AXI_DATA_WIDTH,
+        NoAddrRules:        NUM_RULES
+    };
+
+    localparam axi_pkg::xbar_rule_64_t [NUM_RULES-1:0] ADDR_MAP = '{
+        '{idx: SLAVE_DEBUG,    start_addr: DEBUG_BASE,    end_addr: DEBUG_BASE    + DEBUG_SIZE},
+        '{idx: SLAVE_BOOT_ROM, start_addr: BOOT_ROM_BASE, end_addr: BOOT_ROM_BASE + BOOT_ROM_SIZE},
+        '{idx: SLAVE_APB,      start_addr: CLINT_BASE,    end_addr: CLINT_BASE    + CLINT_SIZE},
+        '{idx: SLAVE_APB,      start_addr: PLIC_BASE,     end_addr: PLIC_BASE     + PLIC_SIZE},
+        '{idx: SLAVE_APB,      start_addr: UART_BASE,     end_addr: UART_BASE     + UART_SIZE},
+        '{idx: SLAVE_RAM,      start_addr: RAM_BASE,      end_addr: RAM_BASE      + RAM_SIZE}
+    };
+
+    axi_xbar #(
+        .Cfg          (CFG),
+        .ATOPs        (1'b1),
+        .slv_aw_chan_t(axi_mst_aw_chan_t),
+        .mst_aw_chan_t(axi_slv_aw_chan_t),
+        .w_chan_t     (axi_mst_w_chan_t),
+        .slv_b_chan_t (axi_mst_b_chan_t),
+        .mst_b_chan_t (axi_slv_b_chan_t),
+        .slv_ar_chan_t(axi_mst_ar_chan_t),
+        .mst_ar_chan_t(axi_slv_ar_chan_t),
+        .slv_r_chan_t (axi_mst_r_chan_t),
+        .mst_r_chan_t (axi_slv_r_chan_t),
+        .slv_req_t    (axi_mst_req_t),
+        .slv_resp_t   (axi_mst_resp_t),
+        .mst_req_t    (axi_slv_req_t),
+        .mst_resp_t   (axi_slv_resp_t),
+        .rule_t       (axi_pkg::xbar_rule_64_t)
+    ) axi_xbar_i (
+        .clk_i                (clk_i),
+        .rst_ni               (rst_ni),
+        .test_i               (1'b0),
+        .slv_ports_req_i      (mst_req_i),
+        .slv_ports_resp_o     (mst_resp_o),
+        .mst_ports_req_o      (slv_req_o),
+        .mst_ports_resp_i     (slv_resp_i),
+        .addr_map_i           (ADDR_MAP),
+        .en_default_mst_port_i('0),
+        .default_mst_port_i   ('0)
+    );
+
+endmodule

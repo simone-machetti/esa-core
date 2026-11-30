@@ -1,0 +1,21 @@
+// -----------------------------------------------------------------------------
+// Author: Simone Machetti
+// SPDX-License-Identifier: Apache-2.0
+// -----------------------------------------------------------------------------
+
+{
+  name: "register_interface",
+  target_dir: "register_interface",
+
+  upstream: {
+    url: "https://github.com/pulp-platform/register_interface.git",
+    rev: "73de8e51b79f416350229b1d2420b2c527e002b8",
+  },
+
+  mapping: [
+    { from: "src/apb_to_reg.sv",                      to: "apb_to_reg.sv" },
+    { from: "include/register_interface/assign.svh",  to: "assign.svh" },
+    { from: "src/reg_intf.sv",                        to: "reg_intf.sv" },
+    { from: "include/register_interface/typedef.svh", to: "typedef.svh" },
+  ],
+}

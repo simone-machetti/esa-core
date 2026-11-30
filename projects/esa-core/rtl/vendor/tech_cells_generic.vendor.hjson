@@ -1,0 +1,21 @@
+// -----------------------------------------------------------------------------
+// Author: Simone Machetti
+// SPDX-License-Identifier: Apache-2.0
+// -----------------------------------------------------------------------------
+
+{
+  name: "tech_cells_generic",
+  target_dir: "tech_cells_generic",
+
+  upstream: {
+    url: "https://github.com/pulp-platform/tech_cells_generic.git",
+    rev: "7968dd6e6180df2c644636bc6d2908a49f2190cf",
+  },
+
+  mapping: [
+    { from: "src/deprecated/cluster_clk_cells.sv", to: "cluster_clk_cells.sv" },
+    { from: "src/deprecated/pulp_clk_cells.sv",    to: "pulp_clk_cells.sv" },
+    { from: "src/rtl/tc_clk.sv",                   to: "tc_clk.sv" },
+    { from: "src/rtl/tc_sram.sv",                  to: "tc_sram.sv" },
+  ],
+}
