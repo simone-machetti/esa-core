@@ -72,8 +72,10 @@ module peripheral_subsystem
 
     apb_req_t                     clint_req;
     apb_rsp_t                     clint_rsp;
+    /* verilator lint_off UNUSEDSIGNAL */
     logic [1:0]                   clint_time_irq;
     logic [1:0]                   clint_ipi;
+    /* verilator lint_on UNUSEDSIGNAL */
 
     plic_reg_req_t                plic_reg_req;
     plic_reg_rsp_t                plic_reg_rsp;
@@ -248,6 +250,7 @@ module peripheral_subsystem
         .eip_targets_o(irq_o)
     );
 
+    /* verilator lint_off PINCONNECTEMPTY */
     apb_uart uart_i (
         .CLK    (clk_i),
         .RSTN   (rst_ni),
@@ -271,5 +274,6 @@ module peripheral_subsystem
         .SIN    (uart_rx_i),
         .SOUT   (uart_tx_o)
     );
+    /* verilator lint_on PINCONNECTEMPTY */
 
 endmodule

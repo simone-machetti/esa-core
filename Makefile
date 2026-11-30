@@ -53,6 +53,13 @@ SDC                  ?= none
 DROUTE_END_ITER      ?= -1
 ALLOW_CONGESTION     ?= 0
 ODB                  ?= design
+DEFINES              ?= none
+SW                   ?= none
+MARCH                ?= rv32imac_zicsr
+MABI                 ?= ilp32
+SW_PREFIX            ?= riscv-none-elf-
+SW_PKG               ?= none
+SW_CFLAGS            ?= -O2 -g -mcmodel=medany
 
 PROJ_DIR := $(REPO_HOME)/projects/$(PROJECT)
 
@@ -107,22 +114,37 @@ export SEL_IO_DELAY_PCT         := $(IO_DELAY_PCT)
 export SEL_SDC                  := $(SDC)
 export SEL_DROUTE_END_ITER      := $(DROUTE_END_ITER)
 export SEL_ALLOW_CONGESTION     := $(ALLOW_CONGESTION)
+export SEL_DEFINES              := $(DEFINES)
+export SEL_SW                   := $(SW)
+export SEL_MARCH                := $(MARCH)
+export SEL_MABI                 := $(MABI)
+export SEL_SW_PREFIX            := $(SW_PREFIX)
+export SEL_SW_PKG               := $(SW_PKG)
+export SEL_SW_CFLAGS            := $(SW_CFLAGS)
 
-.PHONY: init sim syn pnr post-syn-sta post-syn-sim post-syn-dpa post-pnr-sta post-pnr-sim post-pnr-dpa open-odb clean-all clean-sim clean-imp
+.PHONY: init vendor sw sim syn pnr post-syn-sta post-syn-sim post-syn-dpa post-pnr-sta post-pnr-sim post-pnr-dpa open-odb clean-all clean-sim clean-imp
 
 init:
 	mkdir -p $(PROJ_DIR)/sim
 	mkdir -p $(PROJ_DIR)/imp
+
+vendor:
+	cd $(PROJ_DIR)/rtl/vendor && \
+	for desc in *.vendor.hjson; do \
+	python3 vendor.py -U $$desc || exit 1; \
+	done
+
+sw:
+	rm -rf $(PROJ_DIR)/sim/$(OUT_DIR)/sw && \
+	$(REPO_HOME)/scripts/sw/run.sh
 
 sim: clean-sim
 	cd $(REPO_HOME)/scripts/sim && \
 	mkdir -p $(PROJ_DIR)/sim/$(OUT_DIR) && \
 	mkdir -p $(PROJ_DIR)/sim/$(OUT_DIR)/build && \
 	mkdir -p $(PROJ_DIR)/sim/$(OUT_DIR)/output && \
-	./run.sh && \
-	if [ -f $(REPO_HOME)/scripts/sim/activity.vcd ]; then \
-	mv $(REPO_HOME)/scripts/sim/activity.vcd $(PROJ_DIR)/sim/$(OUT_DIR)/output; \
-	fi
+	if [ "$(SW)" != "none" ]; then $(REPO_HOME)/scripts/sw/run.sh; fi && \
+	./run.sh
 
 syn: clean-imp
 	cd $(REPO_HOME)/scripts/syn && \

@@ -16,7 +16,11 @@ This README documents the shared EDA flow: the `make` targets, their parameters,
 │   ├── asic_flow.md              # Per-step reference: tool, inputs, outputs, parameters
 │   ├── wiki/                     # Flow course: one page per pipeline step, concepts, knobs
 │   ├── sim/                      # Pre-synthesis simulation flow
-│   │   └── run.sh                # Verilator compile and run script
+│   │   ├── run.sh                # Verilator compile and run script
+│   │   └── sources.py            # Source files of a project, packages first in dependency order
+│   ├── sw/                       # Software build flow
+│   │   ├── run.sh                # Cross-compile and link script (ELF, disassembly, binary image)
+│   │   └── pkg2h.py              # C header from the constants of a SystemVerilog package
 │   ├── syn/                      # Logic synthesis flow
 │   │   ├── run.tcl               # Yosys top-level synthesis script (ASAP7)
 │   │   ├── compile.tcl           # RTL read and elaboration script
@@ -61,6 +65,7 @@ This README documents the shared EDA flow: the `make` targets, their parameters,
 │       ├── README.md             # Project-specific documentation
 │       ├── rtl/                  # SystemVerilog source modules
 │       ├── tb/                   # Verilator SV testbenches
+│       ├── sw/                   # Bare-metal software (optional): common/, boot_rom/, tests/<program>/
 │       ├── scripts/              # Project-specific scripts (sweeps, floorplans, pin plans; run directly)
 │       ├── wiki/                 # Design-doc wiki (Obsidian vault)
 │       ├── sim/                  # Simulation outputs (generated)
@@ -234,7 +239,8 @@ The `TOP_LEVEL` values and `PARAMS` keys are project-specific; the syntax below 
 ### Pre-synthesis simulation (Verilator)
 
 ```bash
-make sim TOP_LEVEL=<top_level> CLK_PERIOD_NS=<val> OUT_DIR=<name> [TB=<testbench>] [PARAMS="KEY=VAL ..."] [VCD=1]
+make sim TOP_LEVEL=<top_level> CLK_PERIOD_NS=<val> OUT_DIR=<name> [TB=<testbench>] [PARAMS="KEY=VAL ..."] [DEFINES="KEY=VAL ..."] \
+    [SW=<program>] [VCD=1]
 ```
 
 | Parameter       | Required | Description                                                                                          |
@@ -244,15 +250,43 @@ make sim TOP_LEVEL=<top_level> CLK_PERIOD_NS=<val> OUT_DIR=<name> [TB=<testbench
 | `OUT_DIR`       | yes      | Output subdirectory under `sim/`                                                                     |
 | `TB`            | no       | Testbench module to run; default `tb_<top_level>`                                                    |
 | `PARAMS`        | no       | Project-specific RTL elaboration parameters                                                          |
+| `DEFINES`       | no       | Project-specific preprocessor defines                                                                |
+| `SW`            | no       | Program to build first and run; takes the parameters of `make sw`                                    |
 | `VCD`           | no       | `1` enables tracing and dumps `activity.vcd`; default `0` (off)                                      |
 | `BUILD_JOBS`    | no       | Parallel compile jobs for Verilator; default `0`, every core. Lower it on a large gate-level netlist |
 
-Outputs go to `projects/<PROJECT>/sim/<OUT_DIR>/`.
+Outputs go to `projects/<PROJECT>/sim/<OUT_DIR>/`. Every `.sv` and `.v` file under `rtl/` is compiled, the packages first in dependency order, so a project needs no file list. With `SW`, the testbench receives the folder and the name of the program as the plusargs `SW_DIR` and `SW`.
+
+### Software build (GCC cross-compiler)
+
+```bash
+make sw OUT_DIR=<name> SW=<program> [SW_PKG=<package>] [MARCH=<arch>] [MABI=<abi>] [SW_PREFIX=<prefix>] [SW_CFLAGS="<options>"]
+```
+
+| Parameter   | Required | Description                                                                            |
+| ----------- | -------- | -------------------------------------------------------------------------------------- |
+| `OUT_DIR`   | yes      | Output subdirectory under `sim/`                                                       |
+| `SW`        | yes      | Program to build: a folder under `sw/tests/`                                           |
+| `SW_PKG`    | no       | Package under `rtl/` whose constants become the C header `<package>.h`; default `none` |
+| `MARCH`     | no       | Architecture of the compiler (`-march`); default `rv32imac_zicsr`                      |
+| `MABI`      | no       | ABI of the compiler (`-mabi`); default `ilp32`                                         |
+| `SW_PREFIX` | no       | Prefix of the cross-compiler tools; default `riscv-none-elf-`                          |
+| `SW_CFLAGS` | no       | Compiler options; default `-O2 -g -mcmodel=medany`                                     |
+
+Compiles every `.c` and `.S` file of `sw/common/` and `sw/tests/<SW>/`, links them against newlib-nano with `sw/common/link.ld`, and writes `<SW>.elf`, `<SW>.dump` (disassembly) and `<SW>.bin` (raw image) to `projects/<PROJECT>/sim/<OUT_DIR>/sw/`. A project with a `sw/boot_rom/` folder gets `boot_rom.elf`, `.dump` and `.bin` the same way, without the C library. The linker scripts go through the C preprocessor, so they can include the generated header.
+
+### Vendored sources
+
+```bash
+make vendor
+```
+
+Runs `rtl/vendor/vendor.py` on every `*.vendor.hjson` manifest of the project, which copies the files each one lists from its repository, at the revision it pins.
 
 ### Logic synthesis (Yosys + ABC, ASAP7 target)
 
 ```bash
-make syn TOP_LEVEL=<top_level> OUT_DIR=<name> [CLK_PERIOD_NS=<val>] [CORNER=<TT|FF|SS>] [SETUP_MARGIN_PCT=<pct>] [DERATE=<val>] [PARAMS="KEY=VAL ..."] \
+make syn TOP_LEVEL=<top_level> OUT_DIR=<name> [CLK_PERIOD_NS=<val>] [CORNER=<TT|FF|SS>] [SETUP_MARGIN_PCT=<pct>] [DERATE=<val>] [PARAMS="KEY=VAL ..."] [DEFINES="KEY=VAL ..."] \
     [KEEP_HIERARCHY=1] [KEEP_MODULES="mod ..."] [BLACKBOX_MODULES="mod ..."] [LINK_BLACKBOXES=0] \
     [VT_SWAP=1] [FANOUT_BUF=<n>] [BUF_OUTPUTS=1] [SWAP_TNS=<pct>] [SWAP_LAST_GASP=0] [SWAP_REPAIRS=<n>] [IO_DELAY_PCT=<pct>] [SDC=<file>]
 ```
@@ -266,6 +300,7 @@ make syn TOP_LEVEL=<top_level> OUT_DIR=<name> [CLK_PERIOD_NS=<val>] [CORNER=<TT|
 | `SETUP_MARGIN_PCT` | no (default: 0)   | Setup margin, percent of the period: ABC maps for the period × (1 − margin) / `DERATE`, and the swap step applies it as setup clock uncertainty                                                                                           |
 | `DERATE`           | no (default: 1.0) | Late derate on cell and net delays: divides ABC's delay target, and the swap step times with derated delays                                                                                                                               |
 | `PARAMS`           | no                | Project-specific RTL elaboration parameters                                                                                                                                                                                               |
+| `DEFINES`          | no                | Project-specific preprocessor defines                                                                                                                                                                                                     |
 | `KEEP_HIERARCHY`   | no (default: 0)   | Preserve every module boundary in the netlist (skips `flatten`)                                                                                                                                                                           |
 | `KEEP_MODULES`     | no                | Preserve only the listed module boundaries and flatten below them                                                                                                                                                                         |
 | `BLACKBOX_MODULES` | no                | Do not elaborate the listed modules; link their netlists from an earlier run                                                                                                                                                              |
@@ -481,6 +516,13 @@ make clean-all                # remove all sim/ and imp/ directories
 | `PARAMS`               | sim, syn, post-*-sim            | `"KEY=VAL ..."`                   | Project-specific RTL elaboration parameters                                                                 |
 | `VCD`                  | sim, post-*-sim                 | `0` (default), `1`                | Enable Verilator tracing and dump `activity.vcd`                                                            |
 | `BUILD_JOBS`           | sim, post-syn-sim, post-pnr-sim | count (default: `0` = every core) | Parallel compile jobs for Verilator; lower it on large gate-level netlists to bound the compile memory      |
+| `DEFINES`              | sim, syn                        | `"KEY=VAL ..."`                   | Project-specific preprocessor defines                                                                       |
+| `SW`                   | sw, sim                         | folder name (default: `none`)     | Program under `sw/tests/` to build; `sim` builds it first and hands it to the testbench                     |
+| `SW_PKG`               | sw, sim                         | package name (default: `none`)    | Package under `rtl/` whose constants become a C header                                                      |
+| `MARCH`                | sw, sim                         | default: `rv32imac_zicsr`         | Architecture of the compiler (`-march`)                                                                     |
+| `MABI`                 | sw, sim                         | default: `ilp32`                  | ABI of the compiler (`-mabi`)                                                                               |
+| `SW_PREFIX`            | sw, sim                         | default: `riscv-none-elf-`        | Prefix of the cross-compiler tools                                                                          |
+| `SW_CFLAGS`            | sw, sim                         | default: `-O2 -g -mcmodel=medany` | Compiler options                                                                                            |
 | `KEEP_HIERARCHY`       | syn, post-syn-dpa               | `0` (default), `1`                | Preserve module boundaries in the netlist                                                                   |
 | `KEEP_MODULES`         | syn, post-syn-dpa               | `"mod ..."` (default: `none`)     | Preserve only the listed module boundaries and flatten everything below them                                |
 | `BLACKBOX_MODULES`     | syn, post-syn-dpa               | `"mod ..."` (default: `none`)     | Do not elaborate the listed modules; link their netlists from an earlier run                                |

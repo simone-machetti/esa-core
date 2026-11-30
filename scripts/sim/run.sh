@@ -17,6 +17,13 @@ if [ "${SEL_PARAMS}" != "none" ]; then
     done
 fi
 
+d_flags=()
+if [ "${SEL_DEFINES}" != "none" ]; then
+    for define in ${SEL_DEFINES}; do
+        d_flags+=("-D${define}")
+    done
+fi
+
 inc_flags=()
 while IFS= read -r d; do
     inc_flags+=(-I"$d")
@@ -26,6 +33,16 @@ vlt_files=()
 while IFS= read -r f; do
     vlt_files+=("$f")
 done < <(find "${PROJ}/rtl" -name "*.vlt" | sort)
+
+src_files=()
+while IFS= read -r f; do
+    src_files+=("$f")
+done < <(python3 "${REPO_HOME}/scripts/sim/sources.py" "${PROJ}/rtl")
+
+run_args=()
+if [ "${SEL_SW}" != "none" ]; then
+    run_args+=("+SW_DIR=${SIM}/sw" "+SW=${SEL_SW}")
+fi
 
 trace_flags=()
 if [ "${SEL_VCD:-0}" = "1" ]; then
@@ -42,13 +59,17 @@ verilator \
     -Wno-fatal \
     -DCLK_PERIOD_NS="${SEL_CLK_PERIOD_NS}" \
     "${g_flags[@]}" \
+    "${d_flags[@]}" \
     "${inc_flags[@]}" \
     "${vlt_files[@]}" \
+    "${src_files[@]}" \
     --top-module "${SEL_TB}" \
     "${PROJ}/tb/${SEL_TB}.sv" \
     -Mdir "${SIM}/build/obj_dir" \
     -o "${SIM}/build/simv" \
     | tee "${SIM}/output/compile.log"
 
-exec "${REPO_HOME}/projects/${SEL_PROJECT}/sim/${SEL_OUT_DIR}/build/simv" "$@" \
-    | tee "${REPO_HOME}/projects/${SEL_PROJECT}/sim/${SEL_OUT_DIR}/output/run.log"
+cd "${SIM}/output"
+
+exec "${SIM}/build/simv" "${run_args[@]}" "$@" \
+    | tee "${SIM}/output/run.log"

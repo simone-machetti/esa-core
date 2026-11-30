@@ -65,6 +65,16 @@ if {$env(SEL_PARAMS) ne "none"} {
 }
 
 # -----------------------------------------------------------------------------
+# Preprocessor defines
+# -----------------------------------------------------------------------------
+set d_flags ""
+if {$env(SEL_DEFINES) ne "none"} {
+    foreach define [regexp -all -inline {\S+} $env(SEL_DEFINES)] {
+        append d_flags " -D $define"
+    }
+}
+
+# -----------------------------------------------------------------------------
 # Keep module boundaries (full or partial hierarchy)
 # -----------------------------------------------------------------------------
 set kh_flag ""
@@ -88,4 +98,4 @@ foreach mod $blackbox_modules {
 # -----------------------------------------------------------------------------
 # Elaborate design
 # -----------------------------------------------------------------------------
-yosys "read_slang --single-unit [join $rtl_files]$inc_flags --extern-modules --top $env(SEL_TOP_LEVEL)$g_flags$kh_flag$bb_flags"
+yosys "read_slang --single-unit [join $rtl_files]$inc_flags --extern-modules --top $env(SEL_TOP_LEVEL)$g_flags$d_flags$kh_flag$bb_flags"

@@ -29,7 +29,9 @@ module memory_subsystem
     localparam int RAM_NUM_WORDS = int'(RAM_SIZE / 8);
 
     logic                        rom_req;
+    /* verilator lint_off UNUSEDSIGNAL */
     logic [  AXI_ADDR_WIDTH-1:0] rom_addr;
+    /* verilator lint_on UNUSEDSIGNAL */
     logic [  AXI_DATA_WIDTH-1:0] rom_rdata;
 
     logic                        ram_req;
@@ -58,6 +60,7 @@ module memory_subsystem
     `AXI_ASSIGN_FROM_REQ(ram_axi, ram_req_i)
     `AXI_ASSIGN_TO_RESP(ram_resp_o, ram_axi)
 
+    /* verilator lint_off PINCONNECTEMPTY */
     axi2mem #(
         .AXI_ID_WIDTH  (AXI_ID_WIDTH_SLV),
         .AXI_ADDR_WIDTH(AXI_ADDR_WIDTH),
@@ -76,6 +79,7 @@ module memory_subsystem
         .user_i('0),
         .data_i(rom_rdata)
     );
+    /* verilator lint_on PINCONNECTEMPTY */
 
     boot_rom #(
         .NUM_WORDS(ROM_NUM_WORDS)
@@ -86,6 +90,7 @@ module memory_subsystem
         .rdata_o(rom_rdata)
     );
 
+    /* verilator lint_off PINCONNECTEMPTY */
     axi2mem #(
         .AXI_ID_WIDTH  (AXI_ID_WIDTH_SLV),
         .AXI_ADDR_WIDTH(AXI_ADDR_WIDTH),
@@ -104,6 +109,7 @@ module memory_subsystem
         .user_i('0),
         .data_i(ram_rdata)
     );
+    /* verilator lint_on PINCONNECTEMPTY */
 
     tc_sram #(
         .NumWords (RAM_NUM_WORDS),

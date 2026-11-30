@@ -1,0 +1,16 @@
+// -----------------------------------------------------------------------------
+// Author: Simone Machetti
+// SPDX-License-Identifier: Apache-2.0
+//
+// Description:
+//   Lint waiver: no warnings from the vendored sources, which are used
+//   unmodified.
+// -----------------------------------------------------------------------------
+
+`verilator_config
+
+lint_off                   -file "*/rtl/vendor/*"
+lint_off -rule SELRANGE    -file "*/rtl/vendor/*"
+lint_off -rule SYMRSVDWORD -file "*/rtl/vendor/*"
+lint_off -rule UNOPTFLAT   -file "*/rtl/vendor/*"
+lint_off -rule WIDTHCONCAT -file "*/rtl/vendor/*"

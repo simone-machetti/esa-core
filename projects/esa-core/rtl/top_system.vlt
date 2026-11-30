@@ -1,0 +1,13 @@
+// -----------------------------------------------------------------------------
+// Author: Simone Machetti
+// SPDX-License-Identifier: Apache-2.0
+//
+// Description:
+//   Waveform tracing of top_system in tb_top_system: only the pipeline,
+//   top_esa_core, is traced.
+// -----------------------------------------------------------------------------
+
+`verilator_config
+
+tracing_off -scope "tb_top_system.dut"
+tracing_on  -scope "tb_top_system.dut.cpu_subsystem_i.top_esa_core_i"

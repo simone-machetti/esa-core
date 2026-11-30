@@ -4,19 +4,20 @@
 //
 // Description:
 //   Boot ROM: a read-only memory of 64-bit words with a one-cycle read, as the
-//   AXI-to-memory bridge in front of it expects. Its contents are the hex file
-//   INIT_FILE, one word per line, assembled from the boot code of the software.
+//   AXI-to-memory bridge in front of it expects. The testbench writes the boot
+//   code of the software into mem; when INIT_FILE names a hex file, with one
+//   word per line, the contents are read from it instead.
 //
 // Parameters:
 //   NUM_WORDS - number of 64-bit words
-//   INIT_FILE - hex file with the contents
+//   INIT_FILE - hex file with the contents, or empty for none
 // -----------------------------------------------------------------------------
 
 `timescale 1 ns/1 ps
 
 module boot_rom #(
     parameter int    NUM_WORDS = 512,
-    parameter string INIT_FILE = "boot_rom.hex"
+    parameter string INIT_FILE = ""
 )(
     input  logic                         clk_i,
     input  logic                         req_i,
@@ -27,7 +28,9 @@ module boot_rom #(
     logic [63:0] mem [0:NUM_WORDS-1];
 
     initial begin
-        $readmemh(INIT_FILE, mem);
+        if (INIT_FILE != "") begin
+            $readmemh(INIT_FILE, mem);
+        end
     end
 
     always_ff @(posedge clk_i) begin

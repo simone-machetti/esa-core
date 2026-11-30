@@ -54,7 +54,9 @@ module debug_subsystem
 
     logic                        master_req;
     logic                        master_we;
+    /* verilator lint_off UNUSEDSIGNAL */
     logic [  AXI_ADDR_WIDTH-1:0] master_addr;
+    /* verilator lint_on UNUSEDSIGNAL */
     logic [AXI_DATA_WIDTH/8-1:0] master_be;
     logic [  AXI_DATA_WIDTH-1:0] master_wdata;
     logic                        master_gnt;
@@ -71,6 +73,7 @@ module debug_subsystem
     `AXI_ASSIGN_FROM_REQ(slv_axi, slv_req_i)
     `AXI_ASSIGN_TO_RESP(slv_resp_o, slv_axi)
 
+    /* verilator lint_off PINCONNECTEMPTY */
     dmi_jtag #(
         .IdcodeValue(JTAG_IDCODE)
     ) dmi_jtag_i (
@@ -91,7 +94,9 @@ module debug_subsystem
         .td_o            (jtag_tdo_o),
         .tdo_oe_o        ()
     );
+    /* verilator lint_on PINCONNECTEMPTY */
 
+    /* verilator lint_off PINCONNECTEMPTY */
     dm_top #(
         .NrHarts        (1),
         .BusWidth       (AXI_DATA_WIDTH),
@@ -127,7 +132,9 @@ module debug_subsystem
         .dmi_resp_ready_i(dmi_resp_ready),
         .dmi_resp_o      (dmi_resp)
     );
+    /* verilator lint_on PINCONNECTEMPTY */
 
+    /* verilator lint_off PINCONNECTEMPTY */
     axi2mem #(
         .AXI_ID_WIDTH  (AXI_ID_WIDTH_SLV),
         .AXI_ADDR_WIDTH(AXI_ADDR_WIDTH),
@@ -146,7 +153,9 @@ module debug_subsystem
         .user_i('0),
         .data_i(slave_rdata)
     );
+    /* verilator lint_on PINCONNECTEMPTY */
 
+    /* verilator lint_off PINCONNECTEMPTY */
     axi_adapter #(
         .CVA6Cfg   (CVA6Cfg),
         .DATA_WIDTH(AXI_DATA_WIDTH),
@@ -173,5 +182,6 @@ module debug_subsystem
         .axi_req_o            (mst_req_o),
         .axi_resp_i           (mst_resp_i)
     );
+    /* verilator lint_on PINCONNECTEMPTY */
 
 endmodule

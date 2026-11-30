@@ -60,6 +60,7 @@ module cpu_subsystem
     ypb_zcmt_req_t    ypb_zcmt_req;
     ypb_zcmt_rsp_t    ypb_zcmt_rsp;
 
+    /* verilator lint_off PINCONNECTEMPTY */
     top_esa_core top_esa_core_i (
         .clk_i                  (clk_i),
         .rst_ni                 (rst_ni),
@@ -101,7 +102,9 @@ module cpu_subsystem
         .ypb_zcmt_req_o         (ypb_zcmt_req),
         .ypb_zcmt_rsp_i         (ypb_zcmt_rsp)
     );
+    /* verilator lint_on PINCONNECTEMPTY */
 
+    /* verilator lint_off PINCONNECTEMPTY */
     cva6_hpdcache_subsystem #(
         .CVA6Cfg          (CVA6Cfg),
         .ypb_fetch_req_t  (ypb_fetch_req_t),
@@ -162,5 +165,6 @@ module cpu_subsystem
         .hwpf_throttle_o      (),
         .hwpf_status_o        ()
     );
+    /* verilator lint_on PINCONNECTEMPTY */
 
 endmodule

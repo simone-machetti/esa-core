@@ -74,6 +74,7 @@ module top_system
     assign boot_addr = boot_select_i ? BOOT_ADDR_DEBUG[CVA6Cfg.VLEN-1:0]
                                      : BOOT_ADDR_RAM[CVA6Cfg.VLEN-1:0];
 
+    /* verilator lint_off PINCONNECTEMPTY */
     rstgen rstgen_i (
         .clk_i      (clk_i),
         .rst_ni     (rst_ni & ~ndmreset),
@@ -81,6 +82,7 @@ module top_system
         .rst_no     (sys_rst_n),
         .init_no    ()
     );
+    /* verilator lint_on PINCONNECTEMPTY */
 
     cpu_subsystem cpu_subsystem_i (
         .clk_i      (clk_i),
