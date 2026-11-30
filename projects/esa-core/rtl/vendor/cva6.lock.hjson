@@ -4,6 +4,6 @@
   upstream:
   {
     url: git@github.com:simone-machetti/cva6.git
-    rev: 7a35153d10ac397363b830364751aa6980b5be1d
+    rev: 21467c761be846a87e399f9d75cbba6b6e311a5e
   }
 }
