@@ -3,18 +3,18 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Description:
-//   Testbench for top_system: runs a bare-metal program built by the flow. The
-//   plusargs SW_DIR and SW give the folder and the name of the program. While
-//   the reset is active, boot_rom.bin is written into the boot ROM and <SW>.bin
-//   into the initial contents of the RAM, both packed into 64-bit words. A UART
-//   receiver prints every character the program sends, at 16 clock cycles per
-//   bit. The run ends when the program writes tohost, the last 16 bytes of the
-//   RAM: bit 0 is set and the bits above are the exit code, 0 for a pass. It
-//   ends with a fatal error on any other exit code, or when the program has not
-//   ended after MAX_CYCLES clock cycles. The real-time clock of the CLINT ticks
-//   every 16 clock cycles and the JTAG port is held idle. Dumps activity.vcd,
-//   limited to the pipeline, when compiled with VCD. The DUT instance is named
-//   dut.
+//   Testbench for top_mini_mcu: runs a bare-metal program built by the flow.
+//   The plusargs SW_DIR and SW give the folder and the name of the program.
+//   While the reset is active, boot_rom.bin is written into the boot ROM and
+//   <SW>.bin into the initial contents of the RAM, both packed into 64-bit
+//   words. A UART receiver prints every character the program sends, at 16
+//   clock cycles per bit. The run ends when the program writes tohost, the last
+//   16 bytes of the RAM: bit 0 is set and the bits above are the exit code, 0
+//   for a pass. It ends with a fatal error on any other exit code, or when the
+//   program has not ended after MAX_CYCLES clock cycles. The real-time clock of
+//   the CLINT ticks every 16 clock cycles and the JTAG port is held idle. Dumps
+//   activity.vcd, limited to the pipeline, when compiled with VCD. The DUT
+//   instance is named dut.
 //
 // Parameters:
 //   MAX_CYCLES  - clock cycles after which the run is stopped as failed
@@ -30,8 +30,8 @@
 /* verilator lint_off UNUSEDSIGNAL */
 /* verilator lint_off PINCONNECTEMPTY */
 
-module tb_top_system
-    import top_system_pkg::*;
+module tb_top_mini_mcu
+    import top_mini_mcu_pkg::*;
 #(
     parameter int MAX_CYCLES  = 1000000,
     parameter bit BOOT_SELECT = 1'b0
@@ -59,7 +59,7 @@ module tb_top_system
     int    c;
     int    cycles;
 
-    top_system dut (
+    top_mini_mcu dut (
         .clk_i        (clk_i),
         .rst_ni       (rst_ni),
         .boot_select_i(BOOT_SELECT),
@@ -112,7 +112,7 @@ module tb_top_system
             $error("no program: set SW");
             $fatal;
         end
-        $display("\nStarting top_system verification (program %s)...\n", sw);
+        $display("\nStarting top_mini_mcu verification (program %s)...\n", sw);
 `ifdef VCD
         $dumpfile("activity.vcd");
         $dumpvars(0, dut.cpu_subsystem_i.top_esa_core_i);
@@ -148,14 +148,14 @@ module tb_top_system
         $dumpoff;
 `endif
         if (!tohost_valid) begin
-            $error("top_system: program %s did not end in %0d cycles", sw, MAX_CYCLES);
+            $error("top_mini_mcu: program %s did not end in %0d cycles", sw, MAX_CYCLES);
             $fatal;
         end
         if (exit_code != '0) begin
-            $error("top_system: program %s FAILED with exit code %0d", sw, exit_code);
+            $error("top_mini_mcu: program %s FAILED with exit code %0d", sw, exit_code);
             $fatal;
         end
-        $display("\ntop_system: program %s PASSED in %0d cycles!\n", sw, cycles);
+        $display("\ntop_mini_mcu: program %s PASSED in %0d cycles!\n", sw, cycles);
         $finish;
     end
 

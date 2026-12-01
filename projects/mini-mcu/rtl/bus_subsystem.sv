@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Description:
-//   Bus subsystem of top_system: the AXI4 crossbar. It connects the masters
+//   Bus subsystem of top_mini_mcu: the AXI4 crossbar. It connects the masters
 //   (the CPU and the debug module) to the slaves (debug memory, boot ROM, APB
 //   peripherals and RAM), routing each access by the address rules built from
-//   the memory map of top_system_pkg. The three peripherals share one slave
+//   the memory map of top_mini_mcu_pkg. The three peripherals share one slave
 //   port. An access to an address outside the map is answered with a bus error
 //   by the error slave inside the crossbar.
 // -----------------------------------------------------------------------------
@@ -14,8 +14,8 @@
 `timescale 1 ns/1 ps
 
 module bus_subsystem
-    import top_system_pkg::*;
-    import top_system_bus_pkg::*;
+    import top_mini_mcu_pkg::*;
+    import top_mini_mcu_bus_pkg::*;
 (
     input  logic                            clk_i,
     input  logic                            rst_ni,

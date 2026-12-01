@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * Description:
- *   Linker script of a bare-metal program for top_system. Everything is in the
- *   RAM, whose base and size come from the memory map (top_system_pkg.h,
+ *   Linker script of a bare-metal program for top_mini_mcu. Everything is in
+ *   the RAM, whose base and size come from the memory map (top_mini_mcu_pkg.h,
  *   generated from the hardware package); the flow runs the C preprocessor on
  *   this file. The startup code is first, so the image starts with _start. The
  *   heap follows the program and grows up; the stack starts at the top and
@@ -12,7 +12,7 @@
  *   run when the program writes there.
  * -------------------------------------------------------------------------- */
 
-#include "top_system_pkg.h"
+#include "top_mini_mcu_pkg.h"
 
 OUTPUT_ARCH(riscv)
 ENTRY(_start)

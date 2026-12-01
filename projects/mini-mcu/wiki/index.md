@@ -1,6 +1,6 @@
-# ESA-Core Wiki
+# Mini-MCU Wiki
 
-Design documentation for the **esa-core** project. Each page summarizes and cross-references the project's own `rtl/` and `tb/` sources and links back to them.
+Design documentation for the **mini-mcu** project. Each page summarizes and cross-references the project's own `rtl/` and `tb/` sources and links back to them.
 
 > Organized as: **architectures/** — the top-level assemblies; **modules/** — the reusable building blocks; **testbenches/** — the self-checking testbenches (`tb_<module>`); plus `concepts/`, `decisions/`, `experiments/`, `references/`.
 

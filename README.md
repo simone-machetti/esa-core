@@ -1,10 +1,10 @@
-# ESA-Core
+# Mini-MCU
 
-The RTL design of ESA-Core. The repository is built on [rtl-sandbox-template](https://github.com/simone-machetti/rtl-sandbox-template): a complete open-source ASIC flow — Verilator simulation, Yosys synthesis, OpenROAD place-and-route, OpenSTA timing and dynamic power, on the ASAP7 predictive PDK — that is project-agnostic and lives at the repository root, plus a `projects/` folder where each design sits under `projects/<name>/` and is driven with `make <target> PROJECT=<name>`; the flow itself never needs editing.
+Mini-MCU is a small RISC-V microcontroller for explorations: a CPU core with its caches, a bus, memories, a few peripherals and a debug module, simulated as a complete system that runs bare-metal programs, so that a change to the core or to anything around it can be measured on real code and then taken through the ASIC flow. The repository is built on [rtl-sandbox-template](https://github.com/simone-machetti/rtl-sandbox-template): a complete open-source ASIC flow — Verilator simulation, Yosys synthesis, OpenROAD place-and-route, OpenSTA timing and dynamic power, on the ASAP7 predictive PDK — that is project-agnostic and lives at the repository root, plus a `projects/` folder where each design sits under `projects/<name>/` and is driven with `make <target> PROJECT=<name>`; the flow itself never needs editing.
 
 Projects:
 
-- [`esa-core`](projects/esa-core/README.md) — the ESA-Core design.
+- [`mini-mcu`](projects/mini-mcu/README.md) — the Mini-MCU design: the system, its testbench and its software.
 
 This README documents the shared EDA flow: the `make` targets, their parameters, and the typical pipeline. For a project's designs, top-levels, RTL parameters, and experiments, see that project's own README. The flow is also documented step by step in [scripts/asic_flow.md](scripts/asic_flow.md) (inputs, outputs and parameters per step) and taught in depth by the [flow course](scripts/wiki/index.md) under `scripts/wiki/`.
 
@@ -60,7 +60,7 @@ This README documents the shared EDA flow: the `make` targets, their parameters,
 │   └── post-pnr-dpa/             # Post-place-and-route dynamic power analysis flow
 │       └── run.tcl               # OpenSTA power analysis script (netlist + SPEF)
 ├── projects/                     # One subfolder per RTL project
-│   ├── esa-core/                 # The ESA-Core design (see its README.md)
+│   ├── mini-mcu/                 # The Mini-MCU design (see its README.md)
 │   └── <name>/                   # An RTL project (see its README.md)
 │       ├── README.md             # Project-specific documentation
 │       ├── rtl/                  # SystemVerilog source modules

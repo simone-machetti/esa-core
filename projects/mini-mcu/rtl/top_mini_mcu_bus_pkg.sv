@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Description:
-//   Bus types shared by the subsystems of top_system. An AXI4 bus crosses a
+//   Bus types shared by the subsystems of top_mini_mcu. An AXI4 bus crosses a
 //   subsystem boundary as one request and one response struct. There are two
 //   sets: axi_mst for the master side of the crossbar (the CPU and the debug
 //   module), and axi_slv for its slave side, whose ID is wider by the bits the
@@ -17,7 +17,7 @@
 `include "axi/typedef.svh"
 `include "apb/typedef.svh"
 
-package top_system_bus_pkg;
+package top_mini_mcu_bus_pkg;
 
     import top_esa_core_types_pkg::CVA6Cfg;
 
@@ -25,7 +25,7 @@ package top_system_bus_pkg;
     localparam int AXI_DATA_WIDTH   = CVA6Cfg.AxiDataWidth;
     localparam int AXI_USER_WIDTH   = CVA6Cfg.AxiUserWidth;
     localparam int AXI_ID_WIDTH_MST = CVA6Cfg.AxiIdWidth;
-    localparam int AXI_ID_WIDTH_SLV = AXI_ID_WIDTH_MST + $clog2(top_system_pkg::NUM_MASTERS);
+    localparam int AXI_ID_WIDTH_SLV = AXI_ID_WIDTH_MST + $clog2(top_mini_mcu_pkg::NUM_MASTERS);
 
     typedef logic [  AXI_ADDR_WIDTH-1:0] axi_addr_t;
     typedef logic [  AXI_DATA_WIDTH-1:0] axi_data_t;

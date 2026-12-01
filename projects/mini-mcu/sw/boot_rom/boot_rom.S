@@ -3,13 +3,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Description:
-//   Boot ROM of top_system, the code the core runs after reset. It has the two
-//   entries of the memory map, selected by the boot-select pin: the one at
+//   Boot ROM of top_mini_mcu, the code the core runs after reset. It has the
+//   two entries of the memory map, selected by the boot-select pin: the one at
 //   BOOT_ADDR_RAM jumps to the program at the start of the RAM, the one at
 //   BOOT_ADDR_DEBUG waits for the debugger to take over.
 // -----------------------------------------------------------------------------
 
-#include "top_system_pkg.h"
+#include "top_mini_mcu_pkg.h"
 
     .section .text
     .globl   _start

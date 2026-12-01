@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Description:
-//   Memory map and constants of top_system. Each region has a base address and
-//   a size in bytes; the crossbar and the APB splitter take their address rules
-//   from here. The memory regions in the configuration of the core
-//   (top_esa_core_pkg) must agree with this map, which top_system checks at
+//   Memory map and constants of top_mini_mcu. Each region has a base address
+//   and a size in bytes; the crossbar and the APB splitter take their address
+//   rules from here. The memory regions in the configuration of the core
+//   (top_esa_core_pkg) must agree with this map, which top_mini_mcu checks at
 //   elaboration.
 //
 //     DEBUG     debug memory of the debug module
@@ -24,7 +24,7 @@
 
 `timescale 1 ns/1 ps
 
-package top_system_pkg;
+package top_mini_mcu_pkg;
 
     localparam logic [63:0] DEBUG_BASE    = 64'h0000_0000;
     localparam logic [63:0] DEBUG_SIZE    = 64'h0000_1000;

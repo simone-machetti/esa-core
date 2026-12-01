@@ -13,16 +13,16 @@
 //   After reset the core starts in the boot ROM, at the entry boot_select_i
 //   chooses: 0 jumps to the program in the RAM, 1 waits for the debugger. The
 //   debug module can reset everything but itself. The memory map is in
-//   top_system_pkg; the memory regions in the configuration of the core must
+//   top_mini_mcu_pkg; the memory regions in the configuration of the core must
 //   match it, which is checked at elaboration.
 // -----------------------------------------------------------------------------
 
 `timescale 1 ns/1 ps
 
-module top_system
+module top_mini_mcu
     import top_esa_core_types_pkg::CVA6Cfg;
-    import top_system_pkg::*;
-    import top_system_bus_pkg::*;
+    import top_mini_mcu_pkg::*;
+    import top_mini_mcu_bus_pkg::*;
 (
     input  logic clk_i,
     input  logic rst_ni,
@@ -68,7 +68,7 @@ module top_system
     axi_slv_resp_t [ NUM_SLAVES-1:0] slv_resp;
 
     if (!MEMORY_MAP_OK) begin : gen_bad_memory_map
-        $fatal(1, "The memory regions of top_esa_core_pkg do not match top_system_pkg");
+        $fatal(1, "The memory regions of top_esa_core_pkg do not match top_mini_mcu_pkg");
     end
 
     assign boot_addr = boot_select_i ? BOOT_ADDR_DEBUG[CVA6Cfg.VLEN-1:0]

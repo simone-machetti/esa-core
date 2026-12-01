@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Description:
-//   Driver of the UART of top_system, transmit side only.
+//   Driver of the UART of top_mini_mcu, transmit side only.
 //
 //     uart_init   8 data bits, no parity, 1 stop bit, minimum divisor (one bit
 //                 lasts 16 clock cycles)

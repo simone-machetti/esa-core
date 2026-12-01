@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Description:
-//   Memory subsystem of top_system: the boot ROM and the RAM, each behind an
+//   Memory subsystem of top_mini_mcu: the boot ROM and the RAM, each behind an
 //   AXI-to-memory bridge on its own AXI4 slave port. The RAM array is
 //   behavioural, holds 64-bit words, and starts at zero; a testbench preloads
 //   the program into it. The boot ROM holds the code the core runs after reset.
@@ -14,8 +14,8 @@
 `include "axi/assign.svh"
 
 module memory_subsystem
-    import top_system_pkg::*;
-    import top_system_bus_pkg::*;
+    import top_mini_mcu_pkg::*;
+    import top_mini_mcu_bus_pkg::*;
 (
     input  logic          clk_i,
     input  logic          rst_ni,

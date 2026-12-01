@@ -3,12 +3,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Description:
-//   Driver of the UART of top_system, a 16550 with its registers 4 bytes
+//   Driver of the UART of top_mini_mcu, a 16550 with its registers 4 bytes
 //   apart. See uart.h.
 // -----------------------------------------------------------------------------
 
 #include <stdint.h>
-#include "top_system_pkg.h"
+#include "top_mini_mcu_pkg.h"
 #include "uart.h"
 
 #define UART_REG(offset) (*(volatile uint8_t *)(uintptr_t)(UART_BASE + (offset)))

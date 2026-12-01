@@ -3,15 +3,15 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Description:
-//   Debug subsystem of top_system: the RISC-V debug module with its JTAG front
-//   end, so a debugger can halt the core, inspect it and load a program.
+//   Debug subsystem of top_mini_mcu: the RISC-V debug module with its JTAG
+//   front end, so a debugger can halt the core, inspect it and load a program.
 //   dmi_jtag turns the JTAG pins into requests for dm_top, which raises the
 //   debug request of the core and the reset request of the system. The debug
 //   module has two bus ports. On its AXI4 slave port, behind an AXI-to-memory
-//   bridge, it exposes the debug memory that the core runs while halted. On
-//   its AXI4 master port, through a memory-to-AXI bridge, it reads and writes
-//   the system memory on behalf of the debugger. It is reset by the external
-//   reset only, not by the reset it requests.
+//   bridge, it exposes the debug memory that the core runs while halted. On its
+//   AXI4 master port, through a memory-to-AXI bridge, it reads and writes the
+//   system memory on behalf of the debugger. It is reset by the external reset
+//   only, not by the reset it requests.
 // -----------------------------------------------------------------------------
 
 `timescale 1 ns/1 ps
@@ -20,8 +20,8 @@
 
 module debug_subsystem
     import top_esa_core_types_pkg::CVA6Cfg;
-    import top_system_pkg::*;
-    import top_system_bus_pkg::*;
+    import top_mini_mcu_pkg::*;
+    import top_mini_mcu_bus_pkg::*;
 (
     input  logic          clk_i,
     input  logic          rst_ni,

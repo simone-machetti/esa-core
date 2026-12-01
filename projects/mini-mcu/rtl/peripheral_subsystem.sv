@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Description:
-//   Peripheral subsystem of top_system: the CLINT, the PLIC and the UART on
+//   Peripheral subsystem of top_mini_mcu: the CLINT, the PLIC and the UART on
 //   one 32-bit APB bus, behind a single AXI4 slave port. An AXI-to-APB bridge
 //   feeds an APB splitter, which selects the peripheral by address using the
-//   memory map of top_system_pkg. The CLINT gives the timer and software
+//   memory map of top_mini_mcu_pkg. The CLINT gives the timer and software
 //   interrupts of the core; its time counter advances on the rising edges of
 //   rtc_i. The PLIC gives the external interrupts, with the UART as its source
 //   UART_IRQ; its register interface sits behind an APB-to-register bridge.
@@ -18,8 +18,8 @@
 `include "register_interface/assign.svh"
 
 module peripheral_subsystem
-    import top_system_pkg::*;
-    import top_system_bus_pkg::*;
+    import top_mini_mcu_pkg::*;
+    import top_mini_mcu_bus_pkg::*;
 (
     input  logic          clk_i,
     input  logic          rst_ni,

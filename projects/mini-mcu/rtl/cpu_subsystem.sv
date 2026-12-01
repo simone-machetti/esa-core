@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Description:
-//   CPU subsystem of top_system: the pipeline and its caches, with one AXI4
+//   CPU subsystem of top_mini_mcu: the pipeline and its caches, with one AXI4
 //   master port. top_esa_core is the pipeline, the only block of the system
 //   that is synthesized. cva6_hpdcache_subsystem holds the instruction cache,
 //   the data cache and the arbiter that merges both onto the AXI4 port; its
@@ -17,7 +17,7 @@
 
 module cpu_subsystem
     import top_esa_core_types_pkg::*;
-    import top_system_bus_pkg::*;
+    import top_mini_mcu_bus_pkg::*;
 (
     input  logic                    clk_i,
     input  logic                    rst_ni,
