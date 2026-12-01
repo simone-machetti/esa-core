@@ -130,9 +130,8 @@ init:
 	mkdir -p $(PROJ_DIR)/imp
 
 vendor:
-	cd $(PROJ_DIR)/rtl/vendor && \
-	for desc in *.vendor.hjson; do \
-	python3 vendor.py -U $$desc || exit 1; \
+	for desc in $(PROJ_DIR)/*/vendor/*.vendor.hjson; do \
+	python3 $(PROJ_DIR)/scripts/vendor.py -U $$desc || exit 1; \
 	done
 
 sw-pkg:

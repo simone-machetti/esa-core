@@ -26,7 +26,7 @@ make sim PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=sim_hello SW_DIR=tests/
 | `peripheral_subsystem` | The timer and software interrupts (CLINT), the interrupt controller (PLIC) and the UART        |
 | `debug_subsystem`      | The RISC-V debug module behind JTAG                                                            |
 
-The core is the block under exploration and the only one meant for synthesis; today it is the pipeline of the OpenHW CVA6, kept in its own repository. The rest exists to run and debug programs on it. Every component that is not ours is vendored unmodified under [rtl/vendor/](rtl/vendor/), one folder and one manifest per repository; `make vendor PROJECT=mini-mcu` fetches them again.
+The core is the block under exploration and the only one meant for synthesis; today it is the pipeline of the OpenHW CVA6, kept in its own repository. The rest exists to run and debug programs on it. Every component that is not ours is vendored unmodified, the hardware under [rtl/vendor/](rtl/vendor/) and the software under [sw/vendor/](sw/vendor/), one folder and one manifest per repository; `make vendor PROJECT=mini-mcu` fetches them again with [scripts/vendor.py](scripts/vendor.py).
 
 After reset the core starts in the boot ROM, which either jumps to the program in the RAM or waits for the debugger. The memory map is in [rtl/top_mini_mcu_pkg.sv](rtl/top_mini_mcu_pkg.sv), the only place the hardware and the software take it from:
 
@@ -132,7 +132,7 @@ It builds each simulator once, runs the tests on it, and prints a table of the t
 | `uf`                           | Single-precision floating point                 | configurations with the FPU        |
 | `ud`                           | Double-precision floating point                 | 64-bit configurations with the FPU |
 
-Three tests are excluded, because they need what the core does not have: `ui/ma_data` (misaligned data accesses, on which the core traps), `mi/breakpoint` (the debug trigger registers) and `mi/pmpaddr` (physical memory protection). The supervisor-mode tests are not vendored: the core has machine mode only.
+Three tests are not vendored, because they need what the core does not have: `ui/ma_data` (misaligned data accesses, on which the core traps), `mi/breakpoint` (the debug trigger registers) and `mi/pmpaddr` (physical memory protection). The supervisor-mode tests are left out for the same reason: the core has machine mode only. To bring one back, remove it from the exclusions of [sw/vendor/riscv_tests.vendor.hjson](sw/vendor/riscv_tests.vendor.hjson) and run `make vendor`; the script runs every test it finds.
 
 ## Experiments (automation scripts)
 

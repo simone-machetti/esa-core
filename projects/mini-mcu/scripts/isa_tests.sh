@@ -24,13 +24,8 @@
 #   Groups: ui (base integer), um (multiply and divide), ua (atomics), uc
 #   (compressed), uzba, uzbb, uzbc and uzbs (bit manipulation), mi (machine
 #   mode) and, with the FPU, uf (single precision) and at 64 bits ud (double
-#   precision).
-#
-#   Excluded tests (EXCLUDE), which need what the core does not have:
-#
-#     ui/ma_data     misaligned data accesses: the core traps on them
-#     mi/breakpoint  the debug trigger registers
-#     mi/pmpaddr     physical memory protection
+#   precision). Every test that is vendored is run: those the core cannot run
+#   are left out of the vendoring manifest.
 # -----------------------------------------------------------------------------
 
 set -euo pipefail
@@ -41,7 +36,6 @@ ISA="vendor/riscv_tests/isa"
 SIM="${REPO_HOME}/projects/${PROJECT}/sim"
 GROUPS_ALL="ui um ua uc uzba uzbb uzbc uzbs mi uf ud"
 MAX_CYCLES=200000
-EXCLUDE="rv32ui/ma_data rv32mi/breakpoint rv32mi/pmpaddr rv64ui/ma_data rv64mi/breakpoint rv64mi/pmpaddr"
 
 configs=("$@")
 if [ "${#configs[@]}" -eq 0 ]; then
@@ -74,7 +68,6 @@ run_tests() {
             name="$(basename "${file}" .S)"
             test="rv${xlen}${group}/${name}"
             log="${SIM}/${out}/output/isa/rv${xlen}${group}_${name}.log"
-            case " ${EXCLUDE} " in *" ${test} "*) continue ;; esac
             if make -C "${REPO_HOME}" sim-run PROJECT="${PROJECT}" OUT_DIR="${out}" \
                 SW_DIR="${ISA}/rv${xlen}${group}" SW="${name}" MARCH="${march}" MABI="${mabi}" > "${log}" 2>&1; then
                 echo "${test} PASSED" >> "${SIM}/${out}/output/isa.log"

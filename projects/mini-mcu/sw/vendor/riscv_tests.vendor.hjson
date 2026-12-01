@@ -5,7 +5,7 @@
 
 {
   name: "riscv_tests",
-  target_dir: "../../sw/vendor/riscv_tests",
+  target_dir: "riscv_tests",
 
   upstream: {
     url: "https://github.com/riscv-software-src/riscv-tests.git",
@@ -14,6 +14,9 @@
 
   exclude_from_upstream: [
     "isa/*/Makefrag",
+    "isa/*/breakpoint.S",
+    "isa/*/ma_data.S",
+    "isa/*/pmpaddr.S",
   ],
 
   mapping: [

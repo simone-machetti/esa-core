@@ -5,7 +5,7 @@
 
 {
   name: "riscv_test_env",
-  target_dir: "../../sw/vendor/riscv_test_env",
+  target_dir: "riscv_test_env",
 
   upstream: {
     url: "https://github.com/riscv/riscv-test-env.git",

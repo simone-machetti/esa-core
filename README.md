@@ -297,7 +297,7 @@ Runs the project's `scripts/pkg2h.py`, if it has one, to generate the C headers 
 make vendor
 ```
 
-Runs `rtl/vendor/vendor.py` on every `*.vendor.hjson` manifest of the project, which copies the files each one lists from its repository, at the revision it pins.
+Runs the project's `scripts/vendor.py` on every `*.vendor.hjson` manifest in the `vendor/` folders of the project (`rtl/vendor/`, `sw/vendor/`), which copies the files each one lists from its repository, at the revision it pins. A manifest sits next to the folder it fills.
 
 ### Logic synthesis (Yosys + ABC, ASAP7 target)
 
