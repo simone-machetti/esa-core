@@ -16,11 +16,11 @@ This README documents the shared EDA flow: the `make` targets, their parameters,
 │   ├── asic_flow.md              # Per-step reference: tool, inputs, outputs, parameters
 │   ├── wiki/                     # Flow course: one page per pipeline step, concepts, knobs
 │   ├── sim/                      # Pre-synthesis simulation flow
-│   │   ├── run.sh                # Verilator compile and run script
+│   │   ├── build.sh              # Verilator compile script
+│   │   ├── run.sh                # Simulator run script
 │   │   └── sources.py            # Source files of a project, packages first in dependency order
 │   ├── sw/                       # Software build flow
-│   │   ├── run.sh                # Cross-compile and link script (ELF, disassembly, binary image)
-│   │   └── pkg2h.py              # C header from the constants of a SystemVerilog package
+│   │   └── run.sh                # Cross-compile and link script (ELF, disassembly, binary image)
 │   ├── syn/                      # Logic synthesis flow
 │   │   ├── run.tcl               # Yosys top-level synthesis script (ASAP7)
 │   │   ├── compile.tcl           # RTL read and elaboration script
@@ -65,7 +65,7 @@ This README documents the shared EDA flow: the `make` targets, their parameters,
 │       ├── README.md             # Project-specific documentation
 │       ├── rtl/                  # SystemVerilog source modules
 │       ├── tb/                   # Verilator SV testbenches
-│       ├── sw/                   # Bare-metal software (optional): common/, boot_rom/, tests/<program>/
+│       ├── sw/                   # Bare-metal software (optional): common/, boot_rom/ and the programs
 │       ├── scripts/              # Project-specific scripts (sweeps, floorplans, pin plans; run directly)
 │       ├── wiki/                 # Design-doc wiki (Obsidian vault)
 │       ├── sim/                  # Simulation outputs (generated)
@@ -240,7 +240,7 @@ The `TOP_LEVEL` values and `PARAMS` keys are project-specific; the syntax below 
 
 ```bash
 make sim TOP_LEVEL=<top_level> CLK_PERIOD_NS=<val> OUT_DIR=<name> [TB=<testbench>] [PARAMS="KEY=VAL ..."] [DEFINES="KEY=VAL ..."] \
-    [SW=<program>] [VCD=1]
+    [SW_DIR=<folder>] [SW="<file> ..."] [VCD=1]
 ```
 
 | Parameter       | Required | Description                                                                                          |
@@ -251,29 +251,45 @@ make sim TOP_LEVEL=<top_level> CLK_PERIOD_NS=<val> OUT_DIR=<name> [TB=<testbench
 | `TB`            | no       | Testbench module to run; default `tb_<top_level>`                                                    |
 | `PARAMS`        | no       | Project-specific RTL elaboration parameters                                                          |
 | `DEFINES`       | no       | Project-specific preprocessor defines                                                                |
-| `SW`            | no       | Program to build first and run; takes the parameters of `make sw`                                    |
+| `SW_DIR`        | no       | Folder of the program to build first and run; takes the parameters of `make sw`                      |
+| `SW`            | no       | Source files of `SW_DIR` to build; default every one                                                 |
 | `VCD`           | no       | `1` enables tracing and dumps `activity.vcd`; default `0` (off)                                      |
 | `BUILD_JOBS`    | no       | Parallel compile jobs for Verilator; default `0`, every core. Lower it on a large gate-level netlist |
 
-Outputs go to `projects/<PROJECT>/sim/<OUT_DIR>/`. Every `.sv` and `.v` file under `rtl/` is compiled, the packages first in dependency order, so a project needs no file list. With `SW`, the testbench receives the folder and the name of the program as the plusargs `SW_DIR` and `SW`.
+Outputs go to `projects/<PROJECT>/sim/<OUT_DIR>/`. Every `.sv` and `.v` file under `rtl/` is compiled, the packages first in dependency order, so a project needs no file list. With `SW_DIR`, the testbench receives the folder of the built images and the name of the program as the plusargs `SW_BUILD_DIR` and `SW`.
+
+The two halves of `make sim` are also targets of their own, to run several programs on one simulator build:
+
+```bash
+make sim-build TOP_LEVEL=<top_level> CLK_PERIOD_NS=<val> OUT_DIR=<name> [TB=<testbench>] [PARAMS="KEY=VAL ..."] [DEFINES="KEY=VAL ..."] [VCD=1]
+make sim-run   OUT_DIR=<name> [SW_DIR=<folder>] [SW="<file> ..."]
+```
+
+`make sim-build` compiles the simulator and does not run it. `make sim-run` builds the program, if one is given, and runs it on the simulator that an earlier `make sim-build` or `make sim` left in `OUT_DIR`. What the simulator was compiled with (`TOP_LEVEL`, `PARAMS`, `DEFINES`, `VCD`, `CLK_PERIOD_NS`) cannot change between the two.
 
 ### Software build (GCC cross-compiler)
 
 ```bash
-make sw OUT_DIR=<name> SW=<program> [SW_PKG=<package>] [MARCH=<arch>] [MABI=<abi>] [SW_PREFIX=<prefix>] [SW_CFLAGS="<options>"]
+make sw OUT_DIR=<name> SW_DIR=<folder> [SW="<file> ..."] [MARCH=<arch>] [MABI=<abi>] [SW_PREFIX=<prefix>] [SW_CFLAGS="<options>"]
 ```
 
-| Parameter   | Required | Description                                                                            |
-| ----------- | -------- | -------------------------------------------------------------------------------------- |
-| `OUT_DIR`   | yes      | Output subdirectory under `sim/`                                                       |
-| `SW`        | yes      | Program to build: a folder under `sw/tests/`                                           |
-| `SW_PKG`    | no       | Package under `rtl/` whose constants become the C header `<package>.h`; default `none` |
-| `MARCH`     | no       | Architecture of the compiler (`-march`); default `rv32imac_zicsr`                      |
-| `MABI`      | no       | ABI of the compiler (`-mabi`); default `ilp32`                                         |
-| `SW_PREFIX` | no       | Prefix of the cross-compiler tools; default `riscv-none-elf-`                          |
-| `SW_CFLAGS` | no       | Compiler options; default `-O2 -g -mcmodel=medany`                                     |
+| Parameter   | Required | Description                                                                                          |
+| ----------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| `OUT_DIR`   | yes      | Output subdirectory under `sim/`                                                                     |
+| `SW_DIR`    | yes      | Folder of the program, under `sw/`                                                                   |
+| `SW`        | no       | Source files of `SW_DIR` to build, without extension; default every `.c` and `.S` file of the folder |
+| `MARCH`     | no       | Architecture of the compiler (`-march`); default `rv32imac_zicsr`                                    |
+| `MABI`      | no       | ABI of the compiler (`-mabi`); default `ilp32`                                                       |
+| `SW_PREFIX` | no       | Prefix of the cross-compiler tools; default `riscv-none-elf-`                                        |
+| `SW_CFLAGS` | no       | Compiler options; default `-O2 -g -mcmodel=medany`                                                   |
 
-Compiles every `.c` and `.S` file of `sw/common/` and `sw/tests/<SW>/`, links them against newlib-nano with `sw/common/link.ld`, and writes `<SW>.elf`, `<SW>.dump` (disassembly) and `<SW>.bin` (raw image) to `projects/<PROJECT>/sim/<OUT_DIR>/sw/`. A project with a `sw/boot_rom/` folder gets `boot_rom.elf`, `.dump` and `.bin` the same way, without the C library. The linker scripts go through the C preprocessor, so they can include the generated header.
+Compiles the files of the program together with every `.c` and `.S` file of `sw/common/`, links them against newlib-nano with `sw/common/link.ld`, and writes `<name>.elf`, `<name>.dump` (disassembly) and `<name>.bin` (raw image) to `projects/<PROJECT>/sim/<OUT_DIR>/sw/`. The program is named after the first file of `SW`, or after the folder when `SW` is not given. A folder that holds one program needs only `SW_DIR`; `SW` picks one program out of a folder that holds several, or lists the files of a program explicitly. A project with a `sw/boot_rom/` folder gets `boot_rom.elf`, `.dump` and `.bin` the same way, without the C library. The linker scripts go through the C preprocessor, so they can include headers.
+
+```bash
+make sw-pkg
+```
+
+Runs the project's `scripts/pkg2h.py`, if it has one, to generate the C headers that carry constants of the hardware to the software. `make sw`, `make sim-build` and `make sim` run it first, so the headers always match the hardware being built.
 
 ### Vendored sources
 
@@ -516,13 +532,13 @@ make clean-all                # remove all sim/ and imp/ directories
 | `PARAMS`               | sim, syn, post-*-sim            | `"KEY=VAL ..."`                   | Project-specific RTL elaboration parameters                                                                 |
 | `VCD`                  | sim, post-*-sim                 | `0` (default), `1`                | Enable Verilator tracing and dump `activity.vcd`                                                            |
 | `BUILD_JOBS`           | sim, post-syn-sim, post-pnr-sim | count (default: `0` = every core) | Parallel compile jobs for Verilator; lower it on large gate-level netlists to bound the compile memory      |
-| `DEFINES`              | sim, syn                        | `"KEY=VAL ..."`                   | Project-specific preprocessor defines                                                                       |
-| `SW`                   | sw, sim                         | folder name (default: `none`)     | Program under `sw/tests/` to build; `sim` builds it first and hands it to the testbench                     |
-| `SW_PKG`               | sw, sim                         | package name (default: `none`)    | Package under `rtl/` whose constants become a C header                                                      |
-| `MARCH`                | sw, sim                         | default: `rv32imac_zicsr`         | Architecture of the compiler (`-march`)                                                                     |
-| `MABI`                 | sw, sim                         | default: `ilp32`                  | ABI of the compiler (`-mabi`)                                                                               |
-| `SW_PREFIX`            | sw, sim                         | default: `riscv-none-elf-`        | Prefix of the cross-compiler tools                                                                          |
-| `SW_CFLAGS`            | sw, sim                         | default: `-O2 -g -mcmodel=medany` | Compiler options                                                                                            |
+| `DEFINES`              | sim, sim-build, syn             | `"KEY=VAL ..."`                   | Project-specific preprocessor defines                                                                       |
+| `SW_DIR`               | sw, sim, sim-run                | folder (default: `none`)          | Folder of the program under `sw/`; `sim` and `sim-run` build it first and hand it to the testbench          |
+| `SW`                   | sw, sim, sim-run                | `"file ..."` (default: `none`)    | Source files of `SW_DIR` to build, without extension; `none` = every file of the folder                     |
+| `MARCH`                | sw, sim, sim-run                | default: `rv32imac_zicsr`         | Architecture of the compiler (`-march`)                                                                     |
+| `MABI`                 | sw, sim, sim-run                | default: `ilp32`                  | ABI of the compiler (`-mabi`)                                                                               |
+| `SW_PREFIX`            | sw, sim, sim-run                | default: `riscv-none-elf-`        | Prefix of the cross-compiler tools                                                                          |
+| `SW_CFLAGS`            | sw, sim, sim-run                | default: `-O2 -g -mcmodel=medany` | Compiler options                                                                                            |
 | `KEEP_HIERARCHY`       | syn, post-syn-dpa               | `0` (default), `1`                | Preserve module boundaries in the netlist                                                                   |
 | `KEEP_MODULES`         | syn, post-syn-dpa               | `"mod ..."` (default: `none`)     | Preserve only the listed module boundaries and flatten everything below them                                |
 | `BLACKBOX_MODULES`     | syn, post-syn-dpa               | `"mod ..."` (default: `none`)     | Do not elaborate the listed modules; link their netlists from an earlier run                                |

@@ -1,0 +1,18 @@
+// -----------------------------------------------------------------------------
+// Author: Simone Machetti
+// SPDX-License-Identifier: Apache-2.0
+// -----------------------------------------------------------------------------
+
+{
+  name: "riscv_test_env",
+  target_dir: "../../sw/vendor/riscv_test_env",
+
+  upstream: {
+    url: "https://github.com/riscv/riscv-test-env.git",
+    rev: "6de71edb142be36319e380ce782c3d1830c65d68",
+  },
+
+  mapping: [
+    { from: "encoding.h", to: "encoding.h" },
+  ],
+}

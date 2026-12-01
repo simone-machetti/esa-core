@@ -9,8 +9,8 @@
 //   the program is built for one, initializes the UART and calls main; the
 //   value main returns is the exit code. There is no copy of .data, since the
 //   image is preloaded in the RAM. The core has one trap entry (direct mode):
-//   it passes the cause, the address and the value of the trap to
-//   trap_handler, which does not return.
+//   it restores the global and stack pointers and passes the cause, the address
+//   and the value of the trap to trap_handler, which does not return.
 // -----------------------------------------------------------------------------
 
     .section .text.init
@@ -44,6 +44,10 @@ _start:
 
     .balign 4
 trap_entry:
+    .option push
+    .option norelax
+    la      gp, __global_pointer$
+    .option pop
     la      sp, _stack_top
     csrr    a0, mcause
     csrr    a1, mepc

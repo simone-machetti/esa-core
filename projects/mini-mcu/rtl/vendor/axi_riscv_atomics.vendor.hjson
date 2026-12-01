@@ -1,0 +1,23 @@
+// -----------------------------------------------------------------------------
+// Author: Simone Machetti
+// SPDX-License-Identifier: Apache-2.0
+// -----------------------------------------------------------------------------
+
+{
+  name: "axi_riscv_atomics",
+  target_dir: "axi_riscv_atomics",
+
+  upstream: {
+    url: "https://github.com/pulp-platform/axi_riscv_atomics.git",
+    rev: "550881f12e22dfae405612fc1df6368f4c003e68",
+  },
+
+  mapping: [
+    { from: "src/axi_res_tbl.sv",             to: "axi_res_tbl.sv" },
+    { from: "src/axi_riscv_amos.sv",          to: "axi_riscv_amos.sv" },
+    { from: "src/axi_riscv_amos_alu.sv",      to: "axi_riscv_amos_alu.sv" },
+    { from: "src/axi_riscv_atomics.sv",       to: "axi_riscv_atomics.sv" },
+    { from: "src/axi_riscv_atomics_wrap.sv",  to: "axi_riscv_atomics_wrap.sv" },
+    { from: "src/axi_riscv_lrsc.sv",          to: "axi_riscv_lrsc.sv" },
+  ],
+}

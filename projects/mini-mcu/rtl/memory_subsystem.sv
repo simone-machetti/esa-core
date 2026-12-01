@@ -7,6 +7,9 @@
 //   AXI-to-memory bridge on its own AXI4 slave port. The RAM array is
 //   behavioural, holds 64-bit words, and starts at zero; a testbench preloads
 //   the program into it. The boot ROM holds the code the core runs after reset.
+//   An atomics adapter in front of the RAM bridge resolves the atomic bursts
+//   and the exclusive accesses that the data cache sends for the A extension
+//   into plain reads and writes.
 // -----------------------------------------------------------------------------
 
 `timescale 1 ns/1 ps
@@ -55,6 +58,13 @@ module memory_subsystem
         .AXI_USER_WIDTH(AXI_USER_WIDTH)
     ) ram_axi ();
 
+    AXI_BUS #(
+        .AXI_ADDR_WIDTH(AXI_ADDR_WIDTH),
+        .AXI_DATA_WIDTH(AXI_DATA_WIDTH),
+        .AXI_ID_WIDTH  (AXI_ID_WIDTH_SLV),
+        .AXI_USER_WIDTH(AXI_USER_WIDTH)
+    ) ram_mem_axi ();
+
     `AXI_ASSIGN_FROM_REQ(rom_axi, rom_req_i)
     `AXI_ASSIGN_TO_RESP(rom_resp_o, rom_axi)
     `AXI_ASSIGN_FROM_REQ(ram_axi, ram_req_i)
@@ -90,6 +100,20 @@ module memory_subsystem
         .rdata_o(rom_rdata)
     );
 
+    axi_riscv_atomics_wrap #(
+        .AXI_ADDR_WIDTH    (AXI_ADDR_WIDTH),
+        .AXI_DATA_WIDTH    (AXI_DATA_WIDTH),
+        .AXI_ID_WIDTH      (AXI_ID_WIDTH_SLV),
+        .AXI_USER_WIDTH    (AXI_USER_WIDTH),
+        .AXI_MAX_WRITE_TXNS(1),
+        .RISCV_WORD_WIDTH  (AXI_DATA_WIDTH)
+    ) ram_atomics_i (
+        .clk_i (clk_i),
+        .rst_ni(rst_ni),
+        .mst   (ram_mem_axi),
+        .slv   (ram_axi)
+    );
+
     /* verilator lint_off PINCONNECTEMPTY */
     axi2mem #(
         .AXI_ID_WIDTH  (AXI_ID_WIDTH_SLV),
@@ -99,7 +123,7 @@ module memory_subsystem
     ) ram_axi2mem_i (
         .clk_i (clk_i),
         .rst_ni(rst_ni),
-        .slave (ram_axi),
+        .slave (ram_mem_axi),
         .req_o (ram_req),
         .we_o  (ram_we),
         .addr_o(ram_addr),

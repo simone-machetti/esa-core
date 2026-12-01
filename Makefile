@@ -54,11 +54,11 @@ DROUTE_END_ITER      ?= -1
 ALLOW_CONGESTION     ?= 0
 ODB                  ?= design
 DEFINES              ?= none
+SW_DIR               ?= none
 SW                   ?= none
 MARCH                ?= rv32imac_zicsr
 MABI                 ?= ilp32
 SW_PREFIX            ?= riscv-none-elf-
-SW_PKG               ?= none
 SW_CFLAGS            ?= -O2 -g -mcmodel=medany
 
 PROJ_DIR := $(REPO_HOME)/projects/$(PROJECT)
@@ -115,14 +115,15 @@ export SEL_SDC                  := $(SDC)
 export SEL_DROUTE_END_ITER      := $(DROUTE_END_ITER)
 export SEL_ALLOW_CONGESTION     := $(ALLOW_CONGESTION)
 export SEL_DEFINES              := $(DEFINES)
+export SEL_SW_DIR               := $(SW_DIR)
 export SEL_SW                   := $(SW)
+export SEL_SW_NAME              := $(if $(filter none,$(SW)),$(notdir $(patsubst %/,%,$(SW_DIR))),$(firstword $(SW)))
 export SEL_MARCH                := $(MARCH)
 export SEL_MABI                 := $(MABI)
 export SEL_SW_PREFIX            := $(SW_PREFIX)
-export SEL_SW_PKG               := $(SW_PKG)
 export SEL_SW_CFLAGS            := $(SW_CFLAGS)
 
-.PHONY: init vendor sw sim syn pnr post-syn-sta post-syn-sim post-syn-dpa post-pnr-sta post-pnr-sim post-pnr-dpa open-odb clean-all clean-sim clean-imp
+.PHONY: init vendor sw-pkg sw sim-build sim-run sim syn pnr post-syn-sta post-syn-sim post-syn-dpa post-pnr-sta post-pnr-sim post-pnr-dpa open-odb clean-all clean-sim clean-imp
 
 init:
 	mkdir -p $(PROJ_DIR)/sim
@@ -134,17 +135,32 @@ vendor:
 	python3 vendor.py -U $$desc || exit 1; \
 	done
 
-sw:
+sw-pkg:
+	if [ -f $(PROJ_DIR)/scripts/pkg2h.py ]; then \
+	python3 $(PROJ_DIR)/scripts/pkg2h.py; \
+	fi
+
+sw: sw-pkg
 	rm -rf $(PROJ_DIR)/sim/$(OUT_DIR)/sw && \
 	$(REPO_HOME)/scripts/sw/run.sh
 
-sim: clean-sim
+sim-build: clean-sim sw-pkg
 	cd $(REPO_HOME)/scripts/sim && \
 	mkdir -p $(PROJ_DIR)/sim/$(OUT_DIR) && \
 	mkdir -p $(PROJ_DIR)/sim/$(OUT_DIR)/build && \
 	mkdir -p $(PROJ_DIR)/sim/$(OUT_DIR)/output && \
-	if [ "$(SW)" != "none" ]; then $(REPO_HOME)/scripts/sw/run.sh; fi && \
+	./build.sh
+
+sim-run:
+	cd $(REPO_HOME)/scripts/sim && \
+	if [ ! -x $(PROJ_DIR)/sim/$(OUT_DIR)/build/simv ]; then \
+	echo "Error: no simulator in sim/$(OUT_DIR) (run make sim-build first)." >&2; exit 1; \
+	fi && \
+	if [ "$(SW_DIR)" != "none" ]; then $(REPO_HOME)/scripts/sw/run.sh; fi && \
 	./run.sh
+
+sim: sim-build
+	$(MAKE) --no-print-directory sim-run
 
 syn: clean-imp
 	cd $(REPO_HOME)/scripts/syn && \

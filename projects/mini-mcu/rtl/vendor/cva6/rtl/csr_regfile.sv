@@ -1889,10 +1889,15 @@ CVA6Cfg.NrCommitPorts
         riscv_pkg::CSR_MCYCLEH:
         if (CVA6Cfg.IS_XLEN32) cycle_d[63:32] = csr_wdata;
         else update_access_exception = 1'b1;
-        riscv_pkg::CSR_MINSTRET: instret_d[CVA6Cfg.XLEN-1:0] = csr_wdata;
+        riscv_pkg::CSR_MINSTRET: begin
+          instret_d = instret_q;
+          instret_d[CVA6Cfg.XLEN-1:0] = csr_wdata;
+        end
         riscv_pkg::CSR_MINSTRETH:
-        if (CVA6Cfg.IS_XLEN32) instret_d[63:32] = csr_wdata;
-        else update_access_exception = 1'b1;
+        if (CVA6Cfg.IS_XLEN32) begin
+          instret_d = instret_q;
+          instret_d[63:32] = csr_wdata;
+        end else update_access_exception = 1'b1;
         //Event Selector
         riscv_pkg::CSR_MHPM_EVENT_3,
                 riscv_pkg::CSR_MHPM_EVENT_4,

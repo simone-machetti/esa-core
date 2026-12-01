@@ -4,17 +4,17 @@
 //
 // Description:
 //   Testbench for top_mini_mcu: runs a bare-metal program built by the flow.
-//   The plusargs SW_DIR and SW give the folder and the name of the program.
-//   While the reset is active, boot_rom.bin is written into the boot ROM and
-//   <SW>.bin into the initial contents of the RAM, both packed into 64-bit
-//   words. A UART receiver prints every character the program sends, at 16
-//   clock cycles per bit. The run ends when the program writes tohost, the last
-//   16 bytes of the RAM: bit 0 is set and the bits above are the exit code, 0
-//   for a pass. It ends with a fatal error on any other exit code, or when the
-//   program has not ended after MAX_CYCLES clock cycles. The real-time clock of
-//   the CLINT ticks every 16 clock cycles and the JTAG port is held idle. Dumps
-//   activity.vcd, limited to the pipeline, when compiled with VCD. The DUT
-//   instance is named dut.
+//   The plusargs SW_BUILD_DIR and SW give the folder of the built images and
+//   the name of the program. While the reset is active, boot_rom.bin is written
+//   into the boot ROM and <SW>.bin into the initial contents of the RAM, both
+//   packed into 64-bit words. A UART receiver prints every character the
+//   program sends, at 16 clock cycles per bit. The run ends when the program
+//   writes tohost, the last 16 bytes of the RAM: bit 0 is set and the bits
+//   above are the exit code, 0 for a pass. It ends with a fatal error on any
+//   other exit code, or when the program has not ended after MAX_CYCLES clock
+//   cycles. The real-time clock of the CLINT ticks every 16 clock cycles and
+//   the JTAG port is held idle. Dumps activity.vcd, limited to the pipeline,
+//   when compiled with VCD. The DUT instance is named dut.
 //
 // Parameters:
 //   MAX_CYCLES  - clock cycles after which the run is stopped as failed
@@ -53,7 +53,7 @@ module tb_top_mini_mcu
     logic        tohost_valid;
     logic [30:0] exit_code;
 
-    string sw_dir;
+    string sw_build_dir;
     string sw;
     int    fd;
     int    c;
@@ -84,9 +84,9 @@ module tb_top_mini_mcu
     always #(RTC_HALF) rtc_i = ~rtc_i;
 
     function automatic int open_image(input string name);
-        int image = $fopen({sw_dir, "/", name, ".bin"}, "rb");
+        int image = $fopen({sw_build_dir, "/", name, ".bin"}, "rb");
         if (image == 0) begin
-            $error("cannot open %s/%s.bin", sw_dir, name);
+            $error("cannot open %s/%s.bin", sw_build_dir, name);
             $fatal;
         end
         return image;
@@ -108,8 +108,8 @@ module tb_top_mini_mcu
     end
 
     initial begin
-        if (!$value$plusargs("SW_DIR=%s", sw_dir) || !$value$plusargs("SW=%s", sw)) begin
-            $error("no program: set SW");
+        if (!$value$plusargs("SW_BUILD_DIR=%s", sw_build_dir) || !$value$plusargs("SW=%s", sw)) begin
+            $error("no program: set SW_DIR");
             $fatal;
         end
         $display("\nStarting top_mini_mcu verification (program %s)...\n", sw);

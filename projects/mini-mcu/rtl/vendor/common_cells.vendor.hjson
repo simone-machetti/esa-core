@@ -32,6 +32,8 @@
     { from: "src/shift_reg.sv",                   to: "shift_reg.sv" },
     { from: "src/spill_register.sv",              to: "spill_register.sv" },
     { from: "src/spill_register_flushable.sv",    to: "spill_register_flushable.sv" },
+    { from: "src/stream_arbiter.sv",              to: "stream_arbiter.sv" },
+    { from: "src/stream_arbiter_flushable.sv",    to: "stream_arbiter_flushable.sv" },
     { from: "src/stream_register.sv",             to: "stream_register.sv" },
   ],
 }

@@ -9,7 +9,7 @@ This project plugs into the repository-level EDA flow. See the [root README](../
 ```bash
 source ../../sourceme.sh   # or: source sourceme.sh from the repository root
 
-make sim PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=sim_hello SW=hello_world SW_PKG=top_mini_mcu_pkg
+make sim PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=sim_hello SW_DIR=tests/hello_world
 ```
 
 `mini-mcu` is selected with `PROJECT=mini-mcu` on every `make` command. The run builds the program, compiles the simulator and prints what the program sends over the UART, then a `PASSED` or `FAILED` line. Results go to `sim/sim_hello/`: the logs and the instruction trace in `output/`, the program and its disassembly in `sw/`.
@@ -18,13 +18,13 @@ make sim PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=sim_hello SW=hello_worl
 
 `top_mini_mcu` is made of five subsystems around an AXI4 crossbar:
 
-| Subsystem              | Content                                                                                 |
-| ---------------------- | --------------------------------------------------------------------------------------- |
-| `cpu_subsystem`        | The core, `top_esa_core`, and its instruction and data caches                           |
-| `bus_subsystem`        | The AXI4 crossbar, with the core and the debug module as masters                        |
-| `memory_subsystem`     | The boot ROM and the RAM                                                                |
-| `peripheral_subsystem` | The timer and software interrupts (CLINT), the interrupt controller (PLIC) and the UART |
-| `debug_subsystem`      | The RISC-V debug module behind JTAG                                                     |
+| Subsystem              | Content                                                                                        |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
+| `cpu_subsystem`        | The core, `top_esa_core`, and its instruction and data caches                                  |
+| `bus_subsystem`        | The AXI4 crossbar, with the core and the debug module as masters                               |
+| `memory_subsystem`     | The boot ROM and the RAM, with an adapter that resolves the atomic accesses of the A extension |
+| `peripheral_subsystem` | The timer and software interrupts (CLINT), the interrupt controller (PLIC) and the UART        |
+| `debug_subsystem`      | The RISC-V debug module behind JTAG                                                            |
 
 The core is the block under exploration and the only one meant for synthesis; today it is the pipeline of the OpenHW CVA6, kept in its own repository. The rest exists to run and debug programs on it. Every component that is not ours is vendored unmodified under [rtl/vendor/](rtl/vendor/), one folder and one manifest per repository; `make vendor PROJECT=mini-mcu` fetches them again.
 
@@ -69,7 +69,7 @@ The program must be compiled for the same instruction set, with `MARCH` and `MAB
 For example, the 64-bit dual-issue system:
 
 ```bash
-make sim PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=sim_hello64 SW=hello_world SW_PKG=top_mini_mcu_pkg \
+make sim PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=sim_hello64 SW_DIR=tests/hello_world \
     DEFINES="XLEN=64 DUAL_ISSUE=1" MARCH=rv64imac_zicsr MABI=lp64
 ```
 
@@ -86,13 +86,53 @@ With `VCD=1` the run dumps `activity.vcd`, limited to the core. Every run also w
 
 ## Software
 
-| Folder                | Content                                                                    |
-| --------------------- | -------------------------------------------------------------------------- |
-| `sw/common/`          | Startup code, trap handler, C library hooks, UART driver and linker script |
-| `sw/boot_rom/`        | The boot ROM code                                                          |
-| `sw/tests/<program>/` | One folder per program; `SW=<program>` selects it                          |
+| Folder                | Content                                                                                                  |
+| --------------------- | -------------------------------------------------------------------------------------------------------- |
+| `sw/common/`          | Startup code, trap handler, C library hooks, UART driver, linker script and the header of the memory map |
+| `sw/boot_rom/`        | The boot ROM code                                                                                        |
+| `sw/tests/<program>/` | One folder per program of ours                                                                           |
+| `sw/vendor/`          | Vendored software: the RISC-V ISA tests                                                                  |
 
-A program is plain C with a `main`: `printf` goes to the UART and the value `main` returns is the exit code of the run. To add one, put its sources in a new folder under `sw/tests/`. The constants of the memory map reach the C code through `top_mini_mcu_pkg.h`, which the flow generates from the hardware package named by `SW_PKG`.
+A program is plain C with a `main`: `printf` goes to the UART and the value `main` returns is the exit code of the run. To add one, put its sources in a new folder under `sw/tests/` and select it with `SW_DIR=tests/<program>`. `SW` picks single files out of a folder that holds several programs, as the ISA tests do.
+
+The constants of the memory map reach the C code through `sw/common/top_mini_mcu_pkg.h`. It is generated from [rtl/top_mini_mcu_pkg.sv](rtl/top_mini_mcu_pkg.sv) by [scripts/pkg2h.py](scripts/pkg2h.py), which `make sw-pkg` runs and every build runs first: do not edit it by hand, and commit it when the package changes.
+
+To try several programs on the same hardware, build the simulator once and run each program on it:
+
+```bash
+make sim-build PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=sim_sw
+make sim-run   PROJECT=mini-mcu OUT_DIR=sim_sw SW_DIR=tests/hello_world
+```
+
+## ISA tests
+
+The official RISC-V ISA tests ([riscv-tests](https://github.com/riscv-software-src/riscv-tests)) are vendored unmodified under `sw/vendor/riscv_tests/`. They are built and run like any other program: [sw/common/riscv_test.h](sw/common/riscv_test.h) maps the macros they are written with onto our startup code, so a test is our `main` and ends through our `exit`, with the number of the failing check as exit code. One test, by hand:
+
+```bash
+make sim PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=sim_add SW_DIR=vendor/riscv_tests/isa/rv32ui SW=add
+```
+
+[scripts/isa_tests.sh](scripts/isa_tests.sh) runs every test that applies on the eight configurations of the core (32 and 64 bits, single and dual issue, with and without the FPU), about 1,100 runs in four minutes:
+
+```bash
+bash projects/mini-mcu/scripts/isa_tests.sh              # every configuration
+bash projects/mini-mcu/scripts/isa_tests.sh rv32_single  # one or more of them
+```
+
+It builds each simulator once, runs the tests on it, and prints a table of the tests passed over the tests run, per configuration and group, followed by the failed tests. The logs are in `sim/isa_<configuration>/output/`.
+
+| Group                          | Covers                                          | Runs on                            |
+| ------------------------------ | ----------------------------------------------- | ---------------------------------- |
+| `ui`                           | Base integer instructions                       | every configuration                |
+| `um`                           | Multiply and divide                             | every configuration                |
+| `ua`                           | Atomics                                         | every configuration                |
+| `uc`                           | Compressed instructions                         | every configuration                |
+| `uzba`, `uzbb`, `uzbc`, `uzbs` | Bit manipulation                                | every configuration                |
+| `mi`                           | Machine mode: CSRs, traps, illegal instructions | every configuration                |
+| `uf`                           | Single-precision floating point                 | configurations with the FPU        |
+| `ud`                           | Double-precision floating point                 | 64-bit configurations with the FPU |
+
+Three tests are excluded, because they need what the core does not have: `ui/ma_data` (misaligned data accesses, on which the core traps), `mi/breakpoint` (the debug trigger registers) and `mi/pmpaddr` (physical memory protection). The supervisor-mode tests are not vendored: the core has machine mode only.
 
 ## Experiments (automation scripts)
 

@@ -1,0 +1,47 @@
+// -----------------------------------------------------------------------------
+// Author: Simone Machetti
+// SPDX-License-Identifier: Apache-2.0
+// -----------------------------------------------------------------------------
+
+{
+  name: "riscv_tests",
+  target_dir: "../../sw/vendor/riscv_tests",
+
+  upstream: {
+    url: "https://github.com/riscv-software-src/riscv-tests.git",
+    rev: "fbf2e99730936310d54ed356467d2178d05d3328",
+  },
+
+  exclude_from_upstream: [
+    "isa/*/Makefrag",
+  ],
+
+  mapping: [
+    { from: "isa/macros/scalar/test_macros.h", to: "isa/macros/scalar/test_macros.h" },
+    { from: "isa/rv32mi", to: "isa/rv32mi" },
+    { from: "isa/rv32ua", to: "isa/rv32ua" },
+    { from: "isa/rv32uc", to: "isa/rv32uc" },
+    { from: "isa/rv32uf", to: "isa/rv32uf" },
+    { from: "isa/rv32ui", to: "isa/rv32ui" },
+    { from: "isa/rv32um", to: "isa/rv32um" },
+    { from: "isa/rv32uzba", to: "isa/rv32uzba" },
+    { from: "isa/rv32uzbb", to: "isa/rv32uzbb" },
+    { from: "isa/rv32uzbc", to: "isa/rv32uzbc" },
+    { from: "isa/rv32uzbs", to: "isa/rv32uzbs" },
+    { from: "isa/rv64mi", to: "isa/rv64mi" },
+    { from: "isa/rv64si/csr.S", to: "isa/rv64si/csr.S" },
+    { from: "isa/rv64si/ma_fetch.S", to: "isa/rv64si/ma_fetch.S" },
+    { from: "isa/rv64si/sbreak.S", to: "isa/rv64si/sbreak.S" },
+    { from: "isa/rv64si/scall.S", to: "isa/rv64si/scall.S" },
+    { from: "isa/rv64ua", to: "isa/rv64ua" },
+    { from: "isa/rv64uc", to: "isa/rv64uc" },
+    { from: "isa/rv64ud", to: "isa/rv64ud" },
+    { from: "isa/rv64uf", to: "isa/rv64uf" },
+    { from: "isa/rv64ui", to: "isa/rv64ui" },
+    { from: "isa/rv64um", to: "isa/rv64um" },
+    { from: "isa/rv64uzba", to: "isa/rv64uzba" },
+    { from: "isa/rv64uzbb", to: "isa/rv64uzbb" },
+    { from: "isa/rv64uzbc", to: "isa/rv64uzbc" },
+    { from: "isa/rv64uzbs", to: "isa/rv64uzbs" },
+  ],
+}
