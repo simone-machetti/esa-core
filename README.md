@@ -270,20 +270,22 @@ make sim-run   OUT_DIR=<name> [SW_DIR=<folder>] [SW="<file> ..."]
 ### Software build (GCC cross-compiler)
 
 ```bash
-make sw OUT_DIR=<name> SW_DIR=<folder> [SW="<file> ..."] [MARCH=<arch>] [MABI=<abi>] [SW_PREFIX=<prefix>] [SW_CFLAGS="<options>"]
+make sw OUT_DIR=<name> SW_DIR=<folder> [SW="<file> ..."] [SW_INCLUDES="<folder> ..."] [MARCH=<arch>] [MABI=<abi>] [SW_PREFIX=<prefix>] \
+    [SW_CFLAGS="<options>"]
 ```
 
-| Parameter   | Required | Description                                                                                          |
-| ----------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| `OUT_DIR`   | yes      | Output subdirectory under `sim/`                                                                     |
-| `SW_DIR`    | yes      | Folder of the program, under `sw/`                                                                   |
-| `SW`        | no       | Source files of `SW_DIR` to build, without extension; default every `.c` and `.S` file of the folder |
-| `MARCH`     | no       | Architecture of the compiler (`-march`); default `rv32imac_zicsr`                                    |
-| `MABI`      | no       | ABI of the compiler (`-mabi`); default `ilp32`                                                       |
-| `SW_PREFIX` | no       | Prefix of the cross-compiler tools; default `riscv-none-elf-`                                        |
-| `SW_CFLAGS` | no       | Compiler options; default `-O2 -g -mcmodel=medany`                                                   |
+| Parameter     | Required | Description                                                                                          |
+| ------------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| `OUT_DIR`     | yes      | Output subdirectory under `sim/`                                                                     |
+| `SW_DIR`      | yes      | Folder of the program, under `sw/`                                                                   |
+| `SW`          | no       | Source files of `SW_DIR` to build, without extension; default every `.c` and `.S` file of the folder |
+| `SW_INCLUDES` | no       | Folders under `sw/` added to the include path of the program; default `none`                         |
+| `MARCH`       | no       | Architecture of the compiler (`-march`); default `rv32imac_zicsr`                                    |
+| `MABI`        | no       | ABI of the compiler (`-mabi`); default `ilp32`                                                       |
+| `SW_PREFIX`   | no       | Prefix of the cross-compiler tools; default `riscv-none-elf-`                                        |
+| `SW_CFLAGS`   | no       | Compiler options; default `-O2 -g -mcmodel=medany`                                                   |
 
-Compiles the files of the program together with every `.c` and `.S` file of `sw/common/`, links them against newlib-nano with `sw/common/link.ld`, and writes `<name>.elf`, `<name>.dump` (disassembly) and `<name>.bin` (raw image) to `projects/<PROJECT>/sim/<OUT_DIR>/sw/`. The program is named after the first file of `SW`, or after the folder when `SW` is not given. A folder that holds one program needs only `SW_DIR`; `SW` picks one program out of a folder that holds several, or lists the files of a program explicitly. A project with a `sw/boot_rom/` folder gets `boot_rom.elf`, `.dump` and `.bin` the same way, without the C library. The linker scripts go through the C preprocessor, so they can include headers.
+Compiles the files of the program together with every `.c` and `.S` file of `sw/common/`, links them against newlib-nano with `sw/common/link.ld`, and writes `<name>.elf`, `<name>.dump` (disassembly) and `<name>.bin` (raw image) to `projects/<PROJECT>/sim/<OUT_DIR>/sw/`. The program is named after the first file of `SW`, or after the folder when `SW` is not given. A folder that holds one program needs only `SW_DIR`; `SW` picks one program out of a folder that holds several, or lists the files of a program explicitly. A project with a `sw/boot_rom/` folder gets `boot_rom.elf`, `.dump` and `.bin` the same way, without the C library. The include path of a program is `sw/common/`, its own folder and the folders of `SW_INCLUDES`. The linker scripts go through the C preprocessor, so they can include headers.
 
 ```bash
 make sw-pkg
@@ -297,7 +299,7 @@ Runs the project's `scripts/pkg2h.py`, if it has one, to generate the C headers 
 make vendor
 ```
 
-Runs the project's `scripts/vendor.py` on every `*.vendor.hjson` manifest in the `vendor/` folders of the project (`rtl/vendor/`, `sw/vendor/`), which copies the files each one lists from its repository, at the revision it pins. A manifest sits next to the folder it fills.
+Runs the project's `scripts/vendor.py` on every `*.vendor.hjson` manifest in the `vendor/` folders of the project (`rtl/vendor/`, `sw/vendor/`), which copies the files each one lists from its repository, at the revision it pins. A manifest sits next to the folder it fills, and can name a folder of patches to apply to it after the copy.
 
 ### Logic synthesis (Yosys + ABC, ASAP7 target)
 
@@ -535,6 +537,7 @@ make clean-all                # remove all sim/ and imp/ directories
 | `DEFINES`              | sim, sim-build, syn             | `"KEY=VAL ..."`                   | Project-specific preprocessor defines                                                                       |
 | `SW_DIR`               | sw, sim, sim-run                | folder (default: `none`)          | Folder of the program under `sw/`; `sim` and `sim-run` build it first and hand it to the testbench          |
 | `SW`                   | sw, sim, sim-run                | `"file ..."` (default: `none`)    | Source files of `SW_DIR` to build, without extension; `none` = every file of the folder                     |
+| `SW_INCLUDES`          | sw, sim, sim-run                | `"folder ..."` (default: `none`)  | Folders under `sw/` added to the include path of the program                                                |
 | `MARCH`                | sw, sim, sim-run                | default: `rv32imac_zicsr`         | Architecture of the compiler (`-march`)                                                                     |
 | `MABI`                 | sw, sim, sim-run                | default: `ilp32`                  | ABI of the compiler (`-mabi`)                                                                               |
 | `SW_PREFIX`            | sw, sim, sim-run                | default: `riscv-none-elf-`        | Prefix of the cross-compiler tools                                                                          |

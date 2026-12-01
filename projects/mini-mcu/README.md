@@ -106,10 +106,15 @@ make sim-run   PROJECT=mini-mcu OUT_DIR=sim_sw SW_DIR=tests/hello_world
 
 ## ISA tests
 
-The official RISC-V ISA tests ([riscv-tests](https://github.com/riscv-software-src/riscv-tests)) are vendored unmodified under `sw/vendor/riscv_tests/`. They are built and run like any other program: [sw/common/riscv_test.h](sw/common/riscv_test.h) maps the macros they are written with onto our startup code, so a test is our `main` and ends through our `exit`, with the number of the failing check as exit code. One test, by hand:
+The official RISC-V ISA tests ([riscv-tests](https://github.com/riscv-software-src/riscv-tests)) are vendored unmodified under `sw/vendor/riscv_tests/`. They are built and run like any other program. The tests are written with a handful of macros that each target defines in its environment; ours, [riscv_test.h](sw/vendor/riscv_test_env/mini_mcu/riscv_test.h), maps them onto our startup code, so a test is our `main` and ends through our `exit`, with the number of the failing check as exit code.
+
+The environment sits beside the upstream ones in `sw/vendor/riscv_test_env/`. Vendoring recreates that folder, so the file is added by a patch, [sw/vendor/patches/riscv_test_env/](sw/vendor/patches/riscv_test_env/): to change it, edit the patch, or edit the file and write the patch again from it, then run `make vendor`.
+
+A test needs two folders on its include path, the environment and the check macros. One test, by hand:
 
 ```bash
-make sim PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=sim_add SW_DIR=vendor/riscv_tests/isa/rv32ui SW=add
+make sim PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=sim_add SW_DIR=vendor/riscv_tests/isa/rv32ui SW=add \
+    SW_INCLUDES="vendor/riscv_test_env/mini_mcu vendor/riscv_tests/isa/macros/scalar"
 ```
 
 [scripts/isa_tests.sh](scripts/isa_tests.sh) runs every test that applies on the eight configurations of the core (32 and 64 bits, single and dual issue, with and without the FPU), about 1,100 runs in four minutes:

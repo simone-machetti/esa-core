@@ -26,7 +26,7 @@ build() {
     local name="$1" lib_flags="$2" link_script="$3" src_dir="$4"
     shift 4
 
-    local inc_flags=(-I"${PROJ}/sw/common" -I"${src_dir}")
+    local inc_flags=(-I"${PROJ}/sw/common" -I"${src_dir}" "${inc_extra[@]}")
 
     "${SEL_SW_PREFIX}gcc" -E -P -x c "${inc_flags[@]}" "${link_script}" -o "${OUT}/${name}.ld"
 
@@ -49,6 +49,13 @@ build() {
     "${SEL_SW_PREFIX}objcopy" -O binary "${OUT}/${name}.elf" "${OUT}/${name}.bin"
 }
 
+inc_extra=()
+if [ "${SEL_SW_INCLUDES}" != "none" ]; then
+    for dir in ${SEL_SW_INCLUDES}; do
+        inc_extra+=(-I"${PROJ}/sw/${dir}")
+    done
+fi
+
 mapfile -t src_files < <(sources "${PROJ}/sw/common")
 if [ "${SEL_SW}" = "none" ]; then
     mapfile -t -O "${#src_files[@]}" src_files < <(sources "${SRC}")
@@ -66,6 +73,7 @@ fi
 build "${SEL_SW_NAME}" "-nostartfiles --specs=nano.specs" "${PROJ}/sw/common/link.ld" "${SRC}" "${src_files[@]}"
 
 if [ -d "${PROJ}/sw/boot_rom" ]; then
+    inc_extra=()
     mapfile -t rom_files < <(sources "${PROJ}/sw/boot_rom")
     build boot_rom "-nostdlib" "${PROJ}/sw/boot_rom/link.ld" "${PROJ}/sw/boot_rom" "${rom_files[@]}"
 fi

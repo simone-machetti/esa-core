@@ -6,10 +6,12 @@
 //   Environment of the RISC-V ISA tests (sw/vendor/riscv_tests) for
 //   top_mini_mcu: the macros every test is written with, mapped onto the
 //   startup code of sw/common, so that a test is built and run like any other
-//   program. The body of the test is main. A test ends by calling exit with 0
-//   when it passes, or with the number of the failing check, which the tests
-//   keep in TESTNUM. The tests use every register as data, the stack and global
-//   pointers included, so both are restored before exit.
+//   program. It sits beside the environments of the upstream repository, and
+//   is added to the vendored folder by a patch (sw/vendor/patches). The body of
+//   the test is main. A test ends by calling exit with 0 when it passes, or
+//   with the number of the failing check, which the tests keep in TESTNUM. The
+//   tests use every register as data, the stack and global pointers included,
+//   so both are restored before exit.
 //
 //   Before the body, mstatus is cleared and the mode macro of the test is
 //   applied, which enables the FPU for the floating-point tests. A test that
@@ -22,7 +24,7 @@
 #ifndef RISCV_TEST_H
 #define RISCV_TEST_H
 
-#include "../vendor/riscv_test_env/encoding.h"
+#include "../encoding.h"
 
 #define TESTNUM gp
 

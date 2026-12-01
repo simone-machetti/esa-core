@@ -33,6 +33,7 @@ set -euo pipefail
 PROJECT="mini-mcu"
 TOP_LEVEL="top_mini_mcu"
 ISA="vendor/riscv_tests/isa"
+INCLUDES="vendor/riscv_test_env/mini_mcu ${ISA}/macros/scalar"
 SIM="${REPO_HOME}/projects/${PROJECT}/sim"
 GROUPS_ALL="ui um ua uc uzba uzbb uzbc uzbs mi uf ud"
 MAX_CYCLES=200000
@@ -69,7 +70,8 @@ run_tests() {
             test="rv${xlen}${group}/${name}"
             log="${SIM}/${out}/output/isa/rv${xlen}${group}_${name}.log"
             if make -C "${REPO_HOME}" sim-run PROJECT="${PROJECT}" OUT_DIR="${out}" \
-                SW_DIR="${ISA}/rv${xlen}${group}" SW="${name}" MARCH="${march}" MABI="${mabi}" > "${log}" 2>&1; then
+                SW_DIR="${ISA}/rv${xlen}${group}" SW="${name}" SW_INCLUDES="${INCLUDES}" \
+                MARCH="${march}" MABI="${mabi}" > "${log}" 2>&1; then
                 echo "${test} PASSED" >> "${SIM}/${out}/output/isa.log"
             else
                 echo "${test} FAILED ($(grep -o "exit code [0-9]*\|did not end" "${log}" | head -1))" >> "${SIM}/${out}/output/isa.log"
