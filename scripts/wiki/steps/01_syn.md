@@ -12,7 +12,7 @@ Synthesis translates behavioral RTL into a netlist of standard cells from the ta
 - Previously synthesized netlists `imp/<mod>/output/netlist.v` (blackbox linking)
 - Delay target for the ABC mapper, derived from `CLK_PERIOD_NS`, `SETUP_MARGIN_PCT` and `DERATE` (the resolved ABC script is archived as `output/abc.script`)
 - With `VT_SWAP=1` only: physical views `.lef` (technology LEF and the R, L and SL cell LEFs), wire RC (`$BEOL_HOME/setRC.tcl`) and a project timing budget (`SDC`)
-- Make parameters: `PROJECT`, `TOP_LEVEL`, `OUT_DIR` (required); `CLK_PERIOD_NS`, `CORNER`, `SETUP_MARGIN_PCT`, `DERATE`, `PARAMS`, `KEEP_HIERARCHY`, `KEEP_MODULES`, `BLACKBOX_MODULES`, `LINK_BLACKBOXES`, `VT_SWAP`, `FANOUT_BUF`, `BUF_OUTPUTS`, `SWAP_TNS`, `SWAP_LAST_GASP`, `SWAP_REPAIRS`, `IO_DELAY_PCT`, `SDC` (optional)
+- Make parameters: `PROJECT`, `TOP_LEVEL`, `OUT_DIR` (required); `CLK_PERIOD_NS`, `CORNER`, `SETUP_MARGIN_PCT`, `DERATE`, `PARAMS`, `KEEP_HIERARCHY`, `KEEP_MODULES`, `BLACKBOX_MODULES`, `LINK_BLACKBOXES`, `ABC_SCRIPT`, `VT_SWAP`, `FANOUT_BUF`, `BUF_OUTPUTS`, `SWAP_TNS`, `SWAP_LAST_GASP`, `SWAP_REPAIRS`, `SWAP_SIZEUP`, `IO_DELAY_PCT`, `SDC` (optional)
 
 **Outputs**
 
@@ -222,7 +222,7 @@ set CLK_PERIOD_PS [expr {int($env(SEL_CLK_PERIOD_NS) * 1000)}]
 set ABC_DELAY_PS  [expr {int($CLK_PERIOD_PS * (100 - $env(SEL_SETUP_MARGIN_PCT)) / 100.0 / $env(SEL_DERATE))}]
 set out_dir       "$env(REPO_HOME)/projects/$env(SEL_PROJECT)/imp/$env(SEL_OUT_DIR)/output"
 
-set fh [open $env(REPO_HOME)/scripts/syn/abc.tcl r]
+set fh [open $env(REPO_HOME)/scripts/syn/$env(SEL_ABC_SCRIPT).tcl r]
 set abc_script [read $fh]
 close $fh
 set abc_script [string map [list "\{D\}" "-D $ABC_DELAY_PS"] $abc_script]
@@ -253,11 +253,12 @@ yosys "opt"
 yosys "clean"
 ```
 
-Combinational mapping. ABC's delay target is the clock period less the setup margin, divided by the derate — `CLK_PERIOD_NS` × (1 − `SETUP_MARGIN_PCT`/100) / `DERATE`, the period itself at the defaults: ABC knows neither clock uncertainty nor derate, so this is how it maps for the budget the swap step and STA check ([constraints](../concepts/constraints.md)). ABC also reads only uncompressed liberty, so the gzipped groups of the FF and SS corners are unpacked into the run folder for the call and deleted after it. The target reaches ABC by substituting the `{D}` placeholder in the script template — done by *this* script, because Yosys performs that substitution only for inline scripts, never inside `-script` files; the resolved script is archived with the run (`output/abc.script`) so every run records exactly what ABC executed. The template, `scripts/syn/abc.tcl`:
+Combinational mapping. ABC's delay target is the clock period less the setup margin, divided by the derate — `CLK_PERIOD_NS` × (1 − `SETUP_MARGIN_PCT`/100) / `DERATE`, the period itself at the defaults: ABC knows neither clock uncertainty nor derate, so this is how it maps for the budget the swap step and STA check ([constraints](../concepts/constraints.md)). ABC also reads only uncompressed liberty, so the gzipped groups of the FF and SS corners are unpacked into the run folder for the call and deleted after it. The target reaches ABC by substituting the `{D}` placeholder in the script template — done by *this* script, because Yosys performs that substitution only for inline scripts, never inside `-script` files; the resolved script is archived with the run (`output/abc.script`) so every run records exactly what ABC executed. `ABC_SCRIPT` names the template, a file of `scripts/syn/`; the default, `scripts/syn/abc.tcl`:
 
 ```tcl
 strash
 map {D} -B 0.9
+print_stats
 topo
 stime -c
 buffer -c
@@ -265,9 +266,11 @@ upsize -c
 dnsize -c
 ```
 
-`strash` builds the AIG; `map` covers it with library cells (delay-oriented; `-D` sets the target, `-B 0.9` allows slight delay slack for area recovery); then topological ordering, static timing (`stime`), and the post-mapping physical-aware passes: `buffer` (fanout buffering), `upsize`/`dnsize` (drive-strength selection under the constraint context `-c`).
+`strash` builds the AIG; `map` covers it with library cells (delay-oriented; `-D` sets the target, `-B 0.9` allows slight delay slack for area recovery); `print_stats` logs the size and the logic depth (`lev`) of the mapped network; then topological ordering, static timing (`stime`), and the post-mapping physical-aware passes: `buffer` (fanout buffering), `upsize`/`dnsize` (drive-strength selection under the constraint context `-c`).
 
 The script does no AIG rewriting between `strash` and `map`, so the adder trees that `techmap` builds keep their depth through the mapping.
+
+`ABC_SCRIPT=abc_speed` selects `scripts/syn/abc_speed.tcl`, the same recipe with two steps between `strash` and `map`: `balance` rebuilds chains of gates as trees of minimum depth, and `dch -f` records equivalent structures of each piece of logic for `map` to choose the fastest from. It is meant for logic whose structure was not designed by hand, such as the control logic of a processor, where the depth written in the RTL is not the depth wanted; it gives up the guarantee above.
 
 ```tcl
 if {$env(SEL_LINK_BLACKBOXES) ne "0"} {
@@ -432,7 +435,7 @@ High-fanout buffering. `repair_design` fixes the liberty slew and capacitance li
 
 ```tcl
 set moves vt_swap
-if {$::env(SEL_BLACKBOX_MODULES) ne "none"} {
+if {$::env(SEL_BLACKBOX_MODULES) ne "none" || $::env(SEL_SWAP_SIZEUP) ne "0"} {
     set moves sizeup,vt_swap
 }
 set swap_args [list -setup -sequence $moves -repair_tns $::env(SEL_SWAP_TNS) \
@@ -451,7 +454,7 @@ for {set pass 1} {$pass <= 20} {incr pass} {
 }
 ```
 
-The swap itself, restricted to threshold-voltage moves: no buffering, cloning or downsizing, so the cell count and the area stay those of the buffered netlist. A blackbox run adds upsizing (`sizeup`), the one way to give its drivers the strength their real loads need without new cells; it acts on the parent's cells only, the components being dont-touch. A call works pass by pass. Each pass takes the worst path of the register being repaired, ranks its cells by the part of their delay due to their load, replaces the first ones that can still go faster with their fastest flavour (SLVT in ASAP7; the move does not stop at LVT), re-times the design, and keeps the change only if the slack improved. The call first chases the worst register of the design, pass after pass, until its path has nothing left to switch; it then repairs `SWAP_TNS` percent of the other failing registers in the same way, and ends with a last-gasp round over them unless `SWAP_LAST_GASP=0`. `SWAP_REPAIRS` caps the cells switched per pass: the worst paths get the cap, the mildest one cell. The defaults (100 %, last gasp on, one cell per pass) repair every failing register. `SWAP_TNS=0 SWAP_LAST_GASP=0` with a large `SWAP_REPAIRS` works on the worst path only and switches it whole in a pass: once that path is all SLVT and still fails, no other swap can raise the frequency, so the step stops there, far sooner on a large block, and the paths better than the worst keep their flavours.
+The swap itself, restricted to threshold-voltage moves: no buffering, cloning or downsizing, so the cell count and the area stay those of the buffered netlist. A blackbox run adds upsizing (`sizeup`), the one way to give its drivers the strength their real loads need without new cells; it acts on the parent's cells only, the components being dont-touch. `SWAP_SIZEUP=1` adds the same upsizing to a run without blackboxes: nothing else in the flow sizes a cell for timing against its real load (ABC sizes before the buffers exist, `repair_design` repairs slew and capacitance only), so it is the knob for the highest frequency, paid in area. A call works pass by pass. Each pass takes the worst path of the register being repaired, ranks its cells by the part of their delay due to their load, replaces the first ones that can still go faster with their fastest flavour (SLVT in ASAP7; the move does not stop at LVT), re-times the design, and keeps the change only if the slack improved. The call first chases the worst register of the design, pass after pass, until its path has nothing left to switch; it then repairs `SWAP_TNS` percent of the other failing registers in the same way, and ends with a last-gasp round over them unless `SWAP_LAST_GASP=0`. `SWAP_REPAIRS` caps the cells switched per pass: the worst paths get the cap, the mildest one cell. The defaults (100 %, last gasp on, one cell per pass) repair every failing register. `SWAP_TNS=0 SWAP_LAST_GASP=0` with a large `SWAP_REPAIRS` works on the worst path only and switches it whole in a pass: once that path is all SLVT and still fails, no other swap can raise the frequency, so the step stops there, far sooner on a large block, and the paths better than the worst keep their flavours.
 
 One call is not enough on a large block. The resizer gives up when the total negative slack falls by too small a fraction of its starting value per hundred moves, and with thousands of failing endpoints a single swap moves that total by very little: the call stops with most failing paths untouched. Each new call measures progress against the new, smaller total, so the step repeats the call — at most 20 times — until the worst slack is met, or until a call gains less than 1 ps of worst slack and less than 1 % of total negative slack. Each call is one line of the report.
 
@@ -507,12 +510,14 @@ The swapped netlist, together with `report/vt_swap.rpt` (cells, area, worst slac
 | `KEEP_MODULES`     | make  | none    | Selective boundaries                                                                                                                                               |
 | `BLACKBOX_MODULES` | make  | none    | Reuse of prior component runs; constant sub-results, faster top runs                                                                                               |
 | `LINK_BLACKBOXES`  | make  | 1       | `0` = leave stubs empty for hierarchical P&R                                                                                                                       |
+| `ABC_SCRIPT`       | make  | abc     | Mapping recipe, a file of `scripts/syn/`: `abc` keeps the structure of the RTL, `abc_speed` restructures it for depth first                                        |
 | `VT_SWAP`          | make  | 0       | `1` = buffer high-fanout nets and swap failing paths to LVT/SLVT after Yosys; blackbox runs link `imp/<mod>_vt_syn/` and size and swap only the parent's own cells |
 | `FANOUT_BUF`       | make  | 16      | Input nets above this fanout get a root buffer before `repair_design` (`VT_SWAP=1`)                                                                                |
 | `BUF_OUTPUTS`      | make  | 0       | `1` = one buffer per output port, for blocks whose outputs feed a whole grid (`VT_SWAP=1`)                                                                         |
 | `SWAP_TNS`         | make  | 100     | Share (%) of the failing registers the swap repairs after the worst one; `0` = the worst path only (`VT_SWAP=1`)                                                   |
 | `SWAP_LAST_GASP`   | make  | 1       | `0` = skip the last-gasp round over the failing registers (`VT_SWAP=1`)                                                                                            |
 | `SWAP_REPAIRS`     | make  | 1       | Cells switched per pass on the worst paths; ↑ = fewer passes and faster runs, more SLVT cells (`VT_SWAP=1`)                                                        |
+| `SWAP_SIZEUP`      | make  | 0       | `1` = the swap also upsizes cells on the failing paths; ↑ frequency, ↑ area (`VT_SWAP=1`)                                                                          |
 | `IO_DELAY_PCT`     | make  | 0       | Boundary delays of the swap step, as a share of the period (`VT_SWAP=1`)                                                                                           |
 | `SDC`              | make  | none    | Project timing budget for the swap step, sourced after the generated constraints (`VT_SWAP=1`)                                                                     |
 

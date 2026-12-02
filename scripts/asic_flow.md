@@ -30,7 +30,7 @@ Logic synthesis to the ASAP7 standard-cell library (`make syn`). With `VT_SWAP=1
 - Previously synthesized netlists `imp/<mod>/output/netlist.v` (blackbox linking; `imp/<mod>_vt_syn/` first with `VT_SWAP=1`)
 - Delay target for the ABC mapper, derived from `CLK_PERIOD_NS`, `SETUP_MARGIN_PCT` and `DERATE` (the resolved ABC script is archived as `output/abc.script`)
 - With `VT_SWAP=1` only: physical views `.lef` (technology LEF, R/L/SL cell LEFs), wire RC, a project timing budget `SDC`
-- Make parameters: `PROJECT`, `TOP_LEVEL`, `OUT_DIR` (required); `CLK_PERIOD_NS`, `CORNER`, `SETUP_MARGIN_PCT`, `DERATE`, `PARAMS`, `KEEP_HIERARCHY`, `KEEP_MODULES`, `BLACKBOX_MODULES`, `LINK_BLACKBOXES`, `VT_SWAP`, `FANOUT_BUF`, `BUF_OUTPUTS`, `SWAP_TNS`, `SWAP_LAST_GASP`, `SWAP_REPAIRS`, `IO_DELAY_PCT`, `SDC` (optional)
+- Make parameters: `PROJECT`, `TOP_LEVEL`, `OUT_DIR` (required); `CLK_PERIOD_NS`, `CORNER`, `SETUP_MARGIN_PCT`, `DERATE`, `PARAMS`, `KEEP_HIERARCHY`, `KEEP_MODULES`, `BLACKBOX_MODULES`, `LINK_BLACKBOXES`, `ABC_SCRIPT`, `VT_SWAP`, `FANOUT_BUF`, `BUF_OUTPUTS`, `SWAP_TNS`, `SWAP_LAST_GASP`, `SWAP_REPAIRS`, `SWAP_SIZEUP`, `IO_DELAY_PCT`, `SDC` (optional)
 
 **Outputs**
 

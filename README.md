@@ -25,6 +25,7 @@ This README documents the shared EDA flow: the `make` targets, their parameters,
 │   │   ├── run.tcl               # Yosys top-level synthesis script (ASAP7)
 │   │   ├── compile.tcl           # RTL read and elaboration script
 │   │   ├── abc.tcl               # ABC technology mapping script
+│   │   ├── abc_speed.tcl         # ABC mapping script that restructures the logic for depth first
 │   │   └── vt_swap.tcl           # Threshold-voltage swap (OpenROAD, VT_SWAP=1)
 │   ├── pnr/                      # Place-and-route flow (OpenROAD, ASAP7)
 │   │   ├── run.sh                # Stage sequencer (one openroad process per stage)
@@ -305,8 +306,9 @@ Runs the project's `scripts/vendor.py` on every `*.vendor.hjson` manifest in the
 
 ```bash
 make syn TOP_LEVEL=<top_level> OUT_DIR=<name> [CLK_PERIOD_NS=<val>] [CORNER=<TT|FF|SS>] [SETUP_MARGIN_PCT=<pct>] [DERATE=<val>] [PARAMS="KEY=VAL ..."] [DEFINES="KEY=VAL ..."] \
-    [KEEP_HIERARCHY=1] [KEEP_MODULES="mod ..."] [BLACKBOX_MODULES="mod ..."] [LINK_BLACKBOXES=0] \
-    [VT_SWAP=1] [FANOUT_BUF=<n>] [BUF_OUTPUTS=1] [SWAP_TNS=<pct>] [SWAP_LAST_GASP=0] [SWAP_REPAIRS=<n>] [IO_DELAY_PCT=<pct>] [SDC=<file>]
+    [KEEP_HIERARCHY=1] [KEEP_MODULES="mod ..."] [BLACKBOX_MODULES="mod ..."] [LINK_BLACKBOXES=0] [ABC_SCRIPT=<name>] \
+    [VT_SWAP=1] [FANOUT_BUF=<n>] [BUF_OUTPUTS=1] [SWAP_TNS=<pct>] [SWAP_LAST_GASP=0] [SWAP_REPAIRS=<n>] [SWAP_SIZEUP=1] \
+    [IO_DELAY_PCT=<pct>] [SDC=<file>]
 ```
 
 | Parameter          | Required          | Description                                                                                                                                                                                                                               |
@@ -323,12 +325,14 @@ make syn TOP_LEVEL=<top_level> OUT_DIR=<name> [CLK_PERIOD_NS=<val>] [CORNER=<TT|
 | `KEEP_MODULES`     | no                | Preserve only the listed module boundaries and flatten below them                                                                                                                                                                         |
 | `BLACKBOX_MODULES` | no                | Do not elaborate the listed modules; link their netlists from an earlier run                                                                                                                                                              |
 | `LINK_BLACKBOXES`  | no (default: 1)   | `0` keeps the blackboxed modules as empty stubs for hierarchical `make pnr`                                                                                                                                                               |
+| `ABC_SCRIPT`       | no (default: abc) | Mapping recipe, a file of `scripts/syn/`: `abc` keeps the structure of the RTL, `abc_speed` restructures it for depth first                                                                                                               |
 | `VT_SWAP`          | no (default: 0)   | `1` = after Yosys, OpenROAD buffers high-fanout nets and swaps failing paths to LVT/SLVT; with `BLACKBOX_MODULES`, links `imp/<mod>_vt_syn/` first and then sizes and swaps only the parent's own cells, the linked modules left as built |
 | `FANOUT_BUF`       | no (default: 16)  | Swap step: input nets above this fanout get a root buffer before repair                                                                                                                                                                   |
 | `BUF_OUTPUTS`      | no (default: 0)   | Swap step: `1` adds one buffer per output port                                                                                                                                                                                            |
 | `SWAP_TNS`         | no (default: 100) | Swap step: share (%) of the failing registers repaired after the worst one; `0` = the worst path only                                                                                                                                     |
 | `SWAP_LAST_GASP`   | no (default: 1)   | Swap step: `0` skips the last-gasp round over the failing registers                                                                                                                                                                       |
 | `SWAP_REPAIRS`     | no (default: 1)   | Swap step: cells switched per pass on the worst paths                                                                                                                                                                                     |
+| `SWAP_SIZEUP`      | no (default: 0)   | Swap step: `1` also upsizes cells on the failing paths                                                                                                                                                                                    |
 | `IO_DELAY_PCT`     | no (default: 0)   | Swap step: input/output delay on the data ports, percent of the period                                                                                                                                                                    |
 | `SDC`              | no                | Swap step: project constraint file sourced after the generated constraints (timing budget)                                                                                                                                                |
 

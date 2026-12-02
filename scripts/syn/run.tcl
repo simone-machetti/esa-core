@@ -119,7 +119,7 @@ set CLK_PERIOD_PS [expr {int($env(SEL_CLK_PERIOD_NS) * 1000)}]
 set ABC_DELAY_PS  [expr {int($CLK_PERIOD_PS * (100 - $env(SEL_SETUP_MARGIN_PCT)) / 100.0 / $env(SEL_DERATE))}]
 set out_dir       "$env(REPO_HOME)/projects/$env(SEL_PROJECT)/imp/$env(SEL_OUT_DIR)/output"
 
-set fh [open $env(REPO_HOME)/scripts/syn/abc.tcl r]
+set fh [open $env(REPO_HOME)/scripts/syn/$env(SEL_ABC_SCRIPT).tcl r]
 set abc_script [read $fh]
 close $fh
 set abc_script [string map [list "\{D\}" "-D $ABC_DELAY_PS"] $abc_script]

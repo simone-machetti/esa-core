@@ -5,6 +5,7 @@
 
 strash
 map {D} -B 0.9
+print_stats
 topo
 stime -c
 buffer -c

@@ -204,10 +204,10 @@ puts $rpt [format "%-20s cells %d  area %s  wns %.1f  %s  (input nets buffered: 
     [llength [leaf_cells]] [cell_area] [sta::worst_slack -max] [vt_mix] $n_buf]
 
 # -----------------------------------------------------------------------------
-# Threshold-voltage swap (with upsizing around linked components)
+# Threshold-voltage swap (with upsizing around linked components or on request)
 # -----------------------------------------------------------------------------
 set moves vt_swap
-if {$::env(SEL_BLACKBOX_MODULES) ne "none"} {
+if {$::env(SEL_BLACKBOX_MODULES) ne "none" || $::env(SEL_SWAP_SIZEUP) ne "0"} {
     set moves sizeup,vt_swap
 }
 set swap_args [list -setup -sequence $moves -repair_tns $::env(SEL_SWAP_TNS) \
