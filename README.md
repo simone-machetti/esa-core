@@ -16,7 +16,7 @@ This README documents the shared EDA flow: the `make` targets, their parameters,
 │   ├── asic_flow.md              # Per-step reference: tool, inputs, outputs, parameters
 │   ├── wiki/                     # Flow course: one page per pipeline step, concepts, knobs
 │   ├── sim/                      # Pre-synthesis simulation flow
-│   │   ├── build.sh              # Verilator compile script
+│   │   ├── build.sh              # Verilator compile script (with the project's C++ top, if any)
 │   │   ├── run.sh                # Simulator run script
 │   │   └── sources.py            # Source files of a project, packages first in dependency order
 │   ├── sw/                       # Software build flow
@@ -122,10 +122,13 @@ Three things have to be in place before the first `make` command, in this order.
 | OpenROAD    | place-and-route                                                                                    | 26Q1                 |
 | KLayout     | the last place-and-route stage, the DEF-to-GDS merge; 0.28 or later, a system-wide install is fine | 0.30.9               |
 | RISC-V GCC  | compiling the programs the core runs in simulation; bare-metal, multilib (rv32 and rv64)           | 15.2.0 (xPack)       |
+| OpenOCD     | debugging a simulated core with GDB, through its JTAG port; needs the `remote_bitbang` adapter     | 0.12.0 (xPack)       |
 
 Without KLayout the flow still produces the routed DEF and ODB, and stops with a clear error at the GDS stage.
 
 The RISC-V toolchain is the prebuilt [xPack GNU RISC-V Embedded GCC](https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack/releases) (`riscv-none-elf-gcc`): download the `linux-x64` archive and unpack it into its install dir. The shared flow does not call it; the project's software build does.
+
+OpenOCD is the prebuilt [xPack OpenOCD](https://github.com/xpack-dev-tools/openocd-xpack/releases): download the `linux-x64` archive and unpack it into its install dir. It is needed only to debug a simulation with GDB; GDB itself comes with the RISC-V toolchain.
 
 **2. Get the PDK.** `PDK_HOME` is a checkout of the [asap7-smic-n3-beol](https://github.com/simone-machetti/asap7-smic-n3-beol) platform repository: ASAP7's cell library under `vendor/asap7`, and one metal stack per variant under `beol/<name>` (see the `BEOL` parameter). It is ready to use as cloned:
 
@@ -140,6 +143,7 @@ git clone https://github.com/simone-machetti/asap7-smic-n3-beol.git /opt/pdks/as
 | `EDA_HOME`                                                                          | Root holding the EDA tool installs.                                                                                                                               |
 | `VERILATOR_HOME`, `YOSYS_HOME`, `YOSYS_SLANG_HOME`, `OPENSTA_HOME`, `OPENROAD_HOME` | Per-tool install dirs (conventionally `$EDA_HOME/<tool>`); each tool's `bin/` must be on `PATH`.                                                                  |
 | `RISCV_HOME`                                                                        | Install dir of the RISC-V toolchain (conventionally `$EDA_HOME/riscv`); its `bin/` must be on `PATH`.                                                             |
+| `OPENOCD_HOME`                                                                      | Install dir of OpenOCD (conventionally `$EDA_HOME/openocd`); its `bin/` must be on `PATH`. Optional: only for debugging with GDB.                                 |
 | `PDK_HOME`                                                                          | Checkout of the platform repository of step 2: the cell library under `vendor/asap7`, one metal stack per variant under `beol/<name>` (see the `BEOL` parameter). |
 
 A minimal `~/.bashrc` block — add this and adjust the two roots (`EDA_HOME` and `PDK_HOME`) to your machine:
@@ -157,6 +161,10 @@ export PATH=$VERILATOR_HOME/bin:$YOSYS_HOME/bin:$YOSYS_SLANG_HOME/bin:$OPENSTA_H
 # --- RISC-V bare-metal toolchain ---
 export RISCV_HOME=$EDA_HOME/riscv
 export PATH=$RISCV_HOME/bin:$PATH
+
+# --- OpenOCD (debugging a simulation with GDB) ---
+export OPENOCD_HOME=$EDA_HOME/openocd
+export PATH=$OPENOCD_HOME/bin:$PATH
 
 # --- PDK ---
 export PDK_HOME=/opt/pdks/asap7-smic-n3-beol
@@ -241,7 +249,7 @@ The `TOP_LEVEL` values and `PARAMS` keys are project-specific; the syntax below 
 
 ```bash
 make sim TOP_LEVEL=<top_level> CLK_PERIOD_NS=<val> OUT_DIR=<name> [TB=<testbench>] [PARAMS="KEY=VAL ..."] [DEFINES="KEY=VAL ..."] \
-    [SW_DIR=<folder>] [SW="<file> ..."] [VCD=1]
+    [SW_DIR=<folder>] [SW="<file> ..."] [SIM_ARGS="<arg> ..."] [VCD=1]
 ```
 
 | Parameter       | Required | Description                                                                                          |
@@ -254,6 +262,7 @@ make sim TOP_LEVEL=<top_level> CLK_PERIOD_NS=<val> OUT_DIR=<name> [TB=<testbench
 | `DEFINES`       | no       | Project-specific preprocessor defines                                                                |
 | `SW_DIR`        | no       | Folder of the program to build first and run; takes the parameters of `make sw`                      |
 | `SW`            | no       | Source files of `SW_DIR` to build; default every one                                                 |
+| `SIM_ARGS`      | no       | Arguments passed to the simulator when it runs, for the testbench or the C++ top                     |
 | `VCD`           | no       | `1` enables tracing and dumps `activity.vcd`; default `0` (off)                                      |
 | `BUILD_JOBS`    | no       | Parallel compile jobs for Verilator; default `0`, every core. Lower it on a large gate-level netlist |
 
@@ -263,10 +272,12 @@ The two halves of `make sim` are also targets of their own, to run several progr
 
 ```bash
 make sim-build TOP_LEVEL=<top_level> CLK_PERIOD_NS=<val> OUT_DIR=<name> [TB=<testbench>] [PARAMS="KEY=VAL ..."] [DEFINES="KEY=VAL ..."] [VCD=1]
-make sim-run   OUT_DIR=<name> [SW_DIR=<folder>] [SW="<file> ..."]
+make sim-run   OUT_DIR=<name> [SW_DIR=<folder>] [SW="<file> ..."] [SIM_ARGS="<arg> ..."]
 ```
 
 `make sim-build` compiles the simulator and does not run it. `make sim-run` builds the program, if one is given, and runs it on the simulator that an earlier `make sim-build` or `make sim` left in `OUT_DIR`. What the simulator was compiled with (`TOP_LEVEL`, `PARAMS`, `DEFINES`, `VCD`, `CLK_PERIOD_NS`) cannot change between the two.
+
+A testbench is SystemVerilog and the simulator's main loop is generated. A project that needs its own main loop, for example to connect the simulation to a program outside it, adds a C++ top next to the testbench, `tb/<testbench>.cpp`: when that file exists, the simulator is built with it.
 
 ### Software build (GCC cross-compiler)
 
@@ -542,6 +553,7 @@ make clean-all                # remove all sim/ and imp/ directories
 | `SW_DIR`               | sw, sim, sim-run                | folder (default: `none`)          | Folder of the program under `sw/`; `sim` and `sim-run` build it first and hand it to the testbench          |
 | `SW`                   | sw, sim, sim-run                | `"file ..."` (default: `none`)    | Source files of `SW_DIR` to build, without extension; `none` = every file of the folder                     |
 | `SW_INCLUDES`          | sw, sim, sim-run                | `"folder ..."` (default: `none`)  | Folders under `sw/` added to the include path of the program                                                |
+| `SIM_ARGS`             | sim, sim-run                    | `"arg ..."` (default: `none`)     | Arguments passed to the simulator when it runs                                                              |
 | `MARCH`                | sw, sim, sim-run                | default: `rv32imac_zicsr`         | Architecture of the compiler (`-march`)                                                                     |
 | `MABI`                 | sw, sim, sim-run                | default: `ilp32`                  | ABI of the compiler (`-mabi`)                                                                               |
 | `SW_PREFIX`            | sw, sim, sim-run                | default: `riscv-none-elf-`        | Prefix of the cross-compiler tools                                                                          |

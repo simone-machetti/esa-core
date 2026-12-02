@@ -4,18 +4,20 @@ The complete open-source ASIC flow of this repository, step by step: the tool th
 
 ## SIM — Verilator
 
-Pre-synthesis functional simulation (`make sim`).
+Pre-synthesis functional simulation (`make sim`, or its two halves: `make sim-build` compiles the simulator, `make sim-run` runs it). With `SW_DIR`, a bare-metal program is cross-compiled first (`make sw`) and handed to the testbench.
 
 **Inputs**
 
-- RTL files `.sv` (`projects/<project>/rtl/`)
-- Testbench `.sv` (`projects/<project>/tb/tb_<top>.sv`)
+- RTL files `.sv` and `.v` (`projects/<project>/rtl/`), all compiled, packages first in dependency order
+- Testbench `.sv` (`projects/<project>/tb/tb_<top>.sv`), and optionally a C++ top next to it (`tb/tb_<top>.cpp`)
 - Lint waivers `.vlt`
-- Make parameters: `PROJECT`, `TOP_LEVEL`, `CLK_PERIOD_NS`, `OUT_DIR` (required); `TB`, `PARAMS`, `VCD` (optional)
+- Program sources (`projects/<project>/sw/`), with `SW_DIR`
+- Make parameters: `PROJECT`, `TOP_LEVEL`, `CLK_PERIOD_NS`, `OUT_DIR` (required); `TB`, `PARAMS`, `DEFINES`, `VCD`, `BUILD_JOBS`, `SIM_ARGS`, and for the program `SW_DIR`, `SW`, `SW_INCLUDES`, `MARCH`, `MABI`, `SW_PREFIX`, `SW_CFLAGS` (optional)
 
 **Outputs**
 
 - Simulation binary + logs (`compile.log`, `run.log`)
+- Program images, with `SW_DIR` (`sw/<name>.elf`, `.dump`, `.bin`)
 - Switching activity `.vcd` (with `VCD=1`)
 
 ## SYN — Yosys (yosys-slang frontend, ABC mapper), optional OpenROAD threshold-voltage swap

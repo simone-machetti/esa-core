@@ -39,6 +39,11 @@ while IFS= read -r f; do
     src_files+=("$f")
 done < <(python3 "${REPO_HOME}/scripts/sim/sources.py" "${PROJ}/rtl")
 
+main_flags=(--binary)
+if [ -f "${PROJ}/tb/${SEL_TB}.cpp" ]; then
+    main_flags=(--cc --exe --build "${PROJ}/tb/${SEL_TB}.cpp")
+fi
+
 trace_flags=()
 if [ "${SEL_VCD:-0}" = "1" ]; then
     trace_flags=(--trace --trace-max-array 0 --trace-max-width 0 --output-split 20000 -DVCD)
@@ -47,7 +52,7 @@ fi
 verilator \
     -sv \
     --build-jobs "${SEL_BUILD_JOBS}" \
-    --binary \
+    "${main_flags[@]}" \
     --timing \
     "${trace_flags[@]}" \
     -Wall \

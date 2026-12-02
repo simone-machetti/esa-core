@@ -6,14 +6,16 @@ The first step of the pipeline: proving the RTL functionally correct before anyt
 
 **Inputs**
 
-- RTL files `.sv` (`projects/<project>/rtl/`)
-- Testbench `.sv` (`projects/<project>/tb/tb_<top>.sv`)
+- RTL files `.sv` and `.v` (`projects/<project>/rtl/`), all compiled, packages first in dependency order
+- Testbench `.sv` (`projects/<project>/tb/tb_<top>.sv`), and optionally a C++ top next to it (`tb/tb_<top>.cpp`)
 - Lint waivers `.vlt`
-- Make parameters: `PROJECT`, `TOP_LEVEL`, `CLK_PERIOD_NS`, `OUT_DIR` (required); `TB`, `PARAMS`, `VCD` (optional)
+- Program sources (`projects/<project>/sw/`), with `SW_DIR`
+- Make parameters: `PROJECT`, `TOP_LEVEL`, `CLK_PERIOD_NS`, `OUT_DIR` (required); `TB`, `PARAMS`, `DEFINES`, `VCD`, `BUILD_JOBS`, `SIM_ARGS`, and for the program `SW_DIR`, `SW`, `SW_INCLUDES`, `MARCH`, `MABI`, `SW_PREFIX`, `SW_CFLAGS` (optional)
 
 **Outputs**
 
 - Simulation binary + logs (`compile.log`, `run.log`)
+- Program images, with `SW_DIR` (`sw/<name>.elf`, `.dump`, `.bin`)
 - Switching activity `.vcd` (with `VCD=1`)
 
 ## Theory
@@ -26,7 +28,9 @@ The testbench convention this flow assumes: a self-checking bench named `tb_<top
 
 ## Implementation walkthrough
 
-`scripts/sim/run.sh`, block by block:
+The step is two scripts, each behind its own target: `scripts/sim/build.sh` compiles the simulator (`make sim-build`) and `scripts/sim/run.sh` runs it (`make sim-run`). `make sim` does both. The split lets one build serve many runs: what a run reads when it starts, such as a program, can change without recompiling.
+
+`scripts/sim/build.sh`, block by block:
 
 ```bash
 set -euo pipefail
@@ -44,9 +48,16 @@ if [ "${SEL_PARAMS}" != "none" ]; then
         g_flags+=("-G${param}")
     done
 fi
+
+d_flags=()
+if [ "${SEL_DEFINES}" != "none" ]; then
+    for define in ${SEL_DEFINES}; do
+        d_flags+=("-D${define}")
+    done
+fi
 ```
 
-Elaboration parameters: each `KEY=VAL` from `PARAMS` becomes a Verilator `-GKEY=VAL`, overriding a top-level SystemVerilog `parameter` — how one testbench/top pair serves a whole family of design sizes.
+Elaboration parameters and preprocessor defines. Each `KEY=VAL` from `PARAMS` becomes a Verilator `-GKEY=VAL`, overriding a top-level SystemVerilog `parameter` — how one testbench/top pair serves a whole family of design sizes. Each `KEY=VAL` from `DEFINES` becomes a `-DKEY=VAL`: the way to configure a design whose settings live in packages, which a parameter of the top cannot reach.
 
 ```bash
 inc_flags=()
@@ -60,7 +71,25 @@ while IFS= read -r f; do
 done < <(find "${PROJ}/rtl" -name "*.vlt" | sort)
 ```
 
-Every directory under `rtl/` becomes an include path (the bench includes nothing explicitly — modules are found by name), and any `.vlt` files are collected: Verilator *configuration* files carrying lint waivers, keeping pragma noise out of the RTL itself.
+Every directory under `rtl/` becomes an include path, and any `.vlt` files are collected: Verilator *configuration* files carrying lint waivers and tracing rules, keeping pragma noise out of the RTL itself.
+
+```bash
+src_files=()
+while IFS= read -r f; do
+    src_files+=("$f")
+done < <(python3 "${REPO_HOME}/scripts/sim/sources.py" "${PROJ}/rtl")
+```
+
+The source list. Verilator finds a module on its own only in a file of the same name, and needs a package compiled before whatever uses it. `sources.py` therefore lists every `.sv` and `.v` file under `rtl/`, with the files that hold packages first, ordered so that each package comes after the packages it refers to. A project needs no file list.
+
+```bash
+main_flags=(--binary)
+if [ -f "${PROJ}/tb/${SEL_TB}.cpp" ]; then
+    main_flags=(--cc --exe --build "${PROJ}/tb/${SEL_TB}.cpp")
+fi
+```
+
+The main loop of the simulator. By default it is generated (`--binary`: a standalone executable, no hand-written C++). A project that needs its own, for example to connect the simulation to a program outside it, puts a C++ top next to the testbench, `tb/<testbench>.cpp`, and the simulator is built with that file.
 
 ```bash
 trace_flags=()
@@ -69,21 +98,23 @@ if [ "${SEL_VCD:-0}" = "1" ]; then
 fi
 ```
 
-Tracing is opt-in. `--trace` compiles VCD instrumentation in; the two `-max` options remove Verilator's default width/array tracing limits (wide datapaths would otherwise silently vanish from the dump); `--output-split` splits the generated C++ into smaller files so the C compiler copes with instrumented large designs; `-DVCD` activates the bench's `$dumpfile/$dumpvars` block.
+Tracing is opt-in. `--trace` compiles VCD instrumentation in; the two `-max` options remove Verilator's default width/array tracing limits (wide datapaths would otherwise silently vanish from the dump); `--output-split` splits the generated C++ into smaller files so the C compiler copes with instrumented large designs; `-DVCD` activates the bench's dump block.
 
 ```bash
 verilator \
     -sv \
     --build-jobs "${SEL_BUILD_JOBS}" \
-    --binary \
+    "${main_flags[@]}" \
     --timing \
     "${trace_flags[@]}" \
     -Wall \
     -Wno-fatal \
     -DCLK_PERIOD_NS="${SEL_CLK_PERIOD_NS}" \
     "${g_flags[@]}" \
+    "${d_flags[@]}" \
     "${inc_flags[@]}" \
     "${vlt_files[@]}" \
+    "${src_files[@]}" \
     --top-module "${SEL_TB}" \
     "${PROJ}/tb/${SEL_TB}.sv" \
     -Mdir "${SIM}/build/obj_dir" \
@@ -91,14 +122,33 @@ verilator \
     | tee "${SIM}/output/compile.log"
 ```
 
-The single compile-and-build call: SystemVerilog mode, parallel C++ build (`--build-jobs 0` = all cores), `--binary` (produce a standalone executable — no hand-written C++ main), `--timing` (support the bench's delay/event constructs), full lint (`-Wall`) demoted to warnings (`-Wno-fatal` — the flow's RTL is expected lint-clean; the bench may waive specifics via `.vlt`). The clock period reaches the bench as the `CLK_PERIOD_NS` preprocessor define — the bench derives its clock generator from it. The top module is the *testbench*, and the model plus executable land in the run's `build/`.
+The single compile-and-build call: SystemVerilog mode, parallel C++ build (`--build-jobs 0` = all cores), `--timing` (support the bench's delay/event constructs), full lint (`-Wall`) demoted to warnings (`-Wno-fatal` — the flow's RTL is expected lint-clean, but a warning must not block a run), the clock period handed to the bench as a define, and the testbench as the top module.
+
+`scripts/sim/run.sh`:
 
 ```bash
-exec "${REPO_HOME}/projects/${SEL_PROJECT}/sim/${SEL_OUT_DIR}/build/simv" "$@" \
-    | tee "${REPO_HOME}/projects/${SEL_PROJECT}/sim/${SEL_OUT_DIR}/output/run.log"
+run_args=()
+if [ "${SEL_SW_DIR}" != "none" ]; then
+    run_args+=("+SW_BUILD_DIR=${SIM}/sw" "+SW=${SEL_SW_NAME}")
+fi
+
+if [ "${SEL_SIM_ARGS}" != "none" ]; then
+    for arg in ${SEL_SIM_ARGS}; do
+        run_args+=("${arg}")
+    done
+fi
 ```
 
-Runs the simulation, teeing the bench's output to `run.log`. Extra arguments pass through to the binary — the mechanism benches use for runtime plusargs (`+mode=...`, `+vectors=...`). The Makefile afterwards moves the `activity.vcd` (dumped in the script's working directory) into `output/`.
+The arguments of the run. With `SW_DIR` the Makefile has first built a program (`scripts/sw/run.sh`, see the root README), and the testbench receives the folder of its images and its name as plusargs. `SIM_ARGS` passes any further argument through, for the testbench or the C++ top.
+
+```bash
+cd "${SIM}/output"
+
+exec "${SIM}/build/simv" "${run_args[@]}" "$@" \
+    | tee "${SIM}/output/run.log"
+```
+
+Runs the simulation in the output folder of the run, so every file it writes (`activity.vcd`, traces) lands there, teeing the bench's output to `run.log`.
 
 ## Design space
 
@@ -115,16 +165,20 @@ Runs the simulation, teeing the bench's output to `run.log`. Extra arguments pas
 | `CLK_PERIOD_NS` | make  | 1.0              | Bench clock period (functional runs rarely care; power runs do) |
 | `PARAMS`        | make  | none             | Elaboration parameters → design size/configuration              |
 | `VCD`           | make  | 0                | Activity dump for power analysis; large runtime and file cost   |
+| `DEFINES`       | make  | none             | Preprocessor defines → configuration held in packages           |
+| `SW_DIR`, `SW`  | make  | none             | Program built first and handed to the testbench                 |
+| `SIM_ARGS`      | make  | none             | Arguments of the run, for the testbench or the C++ top          |
 
 ## Notes and caveats
 
 - Verilator is 2-state by default: X-related bugs (missing resets) can pass here and surface only in gate-level simulation.
 - The `--trace-max-*` overrides matter: without them, signals wider than 256 bits or deep arrays are silently absent from the VCD — and silently unannotated in power analysis later.
-- The VCD is written in the tool's working directory and moved by the Makefile — a bench must call it `activity.vcd` for the flow to pick it up.
+- The simulator runs in the output folder of the run, so the VCD lands there — a bench must call it `activity.vcd` for the power steps to find it.
+- `PARAMS`, `DEFINES`, `VCD` and `CLK_PERIOD_NS` are compiled into the simulator: `make sim-run` cannot change them.
 - `-Wno-fatal` keeps warnings advisory; the repository's expectation is that RTL lints clean with `-Wall` regardless.
 
 ## Commercial perspective
 
 The same step under commercial tools (Questa/VCS/Xcelium) differs mainly in semantics (4-state, SDF-annotatable, UVM ecosystems) rather than in flow position. A common industrial pattern mirrors this repo exactly: Verilator for fast functional regression, an event-driven simulator for X-accurate and back-annotated runs.
 
-Source: [run.sh](../../sim/run.sh) — Reference: [asic_flow.md](../../asic_flow.md) — Index: [index.md](../index.md)
+Source: [build.sh](../../sim/build.sh) — [run.sh](../../sim/run.sh) — [sources.py](../../sim/sources.py) — Reference: [asic_flow.md](../../asic_flow.md) — Index: [index.md](../index.md)

@@ -77,12 +77,14 @@ make sim PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=sim_hello64 SW_DIR=test
 
 `tb_top_mini_mcu` loads the boot ROM and the program into the memories, prints every character the program sends over the UART, and ends the run when the program exits: `PASSED` for exit code 0, an error for any other code. Its parameters are passed as `PARAMS="KEY=VAL ..."`:
 
-| Parameter     | Default   | Meaning                                                          |
-| ------------- | --------- | ---------------------------------------------------------------- |
-| `MAX_CYCLES`  | `1000000` | Clock cycles after which the run is stopped as failed            |
-| `BOOT_SELECT` | `0`       | Boot ROM entry: `0` jumps to the RAM, `1` waits for the debugger |
+| Parameter     | Default   | Meaning                                                                                                      |
+| ------------- | --------- | ------------------------------------------------------------------------------------------------------------ |
+| `MAX_CYCLES`  | `1000000` | Clock cycles after which the run is stopped as failed; `0` for no limit                                      |
+| `BOOT_SELECT` | `0`       | Boot ROM entry: `0` jumps to the program preloaded in the RAM, `1` waits for the debugger with the RAM empty |
 
 With `VCD=1` the run dumps `activity.vcd`, limited to the core. Every run also writes `trace_hart_0.dasm`, the cycle and address of each instruction the core completes. The bench has no gate-level branch yet.
+
+The JTAG port of the system is the port of the testbench. The simulation has a C++ top, `tb/tb_top_mini_mcu.cpp`, which runs the main loop and drives that port: idle in a normal run, or from a debugger (see [Debugging with GDB](#debugging-with-gdb)).
 
 ## Software
 
@@ -167,6 +169,59 @@ It builds each simulator once, runs the tests on it, and prints a table of the t
 
 Three tests are not vendored, because they need what the core does not have: `ui/ma_data` (misaligned data accesses, on which the core traps), `mi/breakpoint` (the debug trigger registers) and `mi/pmpaddr` (physical memory protection). The supervisor-mode tests are left out for the same reason: the core has machine mode only. To bring one back, remove it from the exclusions of [sw/vendor/riscv_tests.vendor.hjson](sw/vendor/riscv_tests.vendor.hjson) and run `make vendor`; the script runs every test it finds.
 
-## Experiments (automation scripts)
+## Debugging with GDB
 
-_None yet._ Add sweeps, generators, floorplans and pin plans under [scripts/](scripts/), run directly with `bash` / `python`.
+The simulated core can be debugged with GDB as a board would be, through its JTAG port:
+
+```
+GDB  --(port 3333)--  OpenOCD  --(port 9824)--  simulation
+```
+
+The C++ top of the simulation, [tb/tb_top_mini_mcu.cpp](tb/tb_top_mini_mcu.cpp), holds the bridge: with `SIM_ARGS="+JTAG_PORT=9824"` it listens on that port and lets OpenOCD drive the JTAG pins. Without it the pins are idle and a run is as usual. A session takes three terminals:
+
+```bash
+# 1. the simulation: the core waits in the boot ROM, the RAM is empty, no cycle limit
+make sim PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=sim_debug SW_DIR=tests/hello_world \
+    PARAMS="BOOT_SELECT=1 MAX_CYCLES=0" DEFINES="HPDCACHE_ASSERT_OFF=1" SIM_ARGS="+JTAG_PORT=9824"
+
+# 2. OpenOCD
+openocd -f projects/mini-mcu/scripts/openocd.cfg
+
+# 3. GDB
+riscv-none-elf-gdb projects/mini-mcu/sim/sim_debug/sw/hello_world.elf
+(gdb) set remotetimeout 600
+(gdb) target extended-remote :3333
+(gdb) load
+(gdb) break main
+(gdb) continue
+```
+
+`load` writes the program into the RAM through the debug module and sets the program counter to its start. From there GDB works as usual: breakpoints, stepping, registers, memory, variables.
+
+What to expect:
+
+- **It is slow.** Every JTAG bit is a message between OpenOCD and the simulation. Loading hello world takes about a minute (84 bytes per second); larger programs take longer in proportion.
+- **Breakpoints are software ones.** The core has no trigger module, so there are no hardware breakpoints or watchpoints. Software breakpoints work, since the program is in the RAM.
+- **`detach` leaves the core halted.** To let the program run on after a session, give `monitor resume` before quitting GDB. The simulation ends when the program does.
+- **The cache assertions must be off** (`HPDCACHE_ASSERT_OFF`). One of them, in the adapter of the instruction cache, fires when the debugger runs `fence.i` from the program buffer, which OpenOCD does before every memory access; the adapter handles that case, the assertion is stricter than it.
+- **To debug the 64-bit core**, add `XLEN=64` to `DEFINES` and build the program with `MARCH=rv64imac_zicsr MABI=lp64`.
+
+[scripts/debug_test.sh](scripts/debug_test.sh) runs the three programs and a fixed GDB session, and checks every step: load over JTAG, compare the RAM with the program, stop at `main`, step, stop at `_exit`, run to the end.
+
+```bash
+bash projects/mini-mcu/scripts/debug_test.sh      # 32 bits
+bash projects/mini-mcu/scripts/debug_test.sh 64   # 64 bits
+```
+
+## Scripts
+
+Project scripts, under [scripts/](scripts/):
+
+| Script                 | Use                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| `isa_tests.sh`         | runs the RISC-V ISA tests on the eight configurations of the core; run directly |
+| `debug_test.sh`        | checks the debug path with OpenOCD and GDB; run directly                        |
+| `openocd.cfg`          | OpenOCD configuration for the simulation                                        |
+| `sdc_top_esa_core.tcl` | timing constraints of the core synthesized on its own, passed with `SDC=`       |
+| `pkg2h.py`             | generates the C header of the memory map; run by `make sw-pkg`                  |
+| `vendor.py`            | vendoring tool; run by `make vendor`                                            |

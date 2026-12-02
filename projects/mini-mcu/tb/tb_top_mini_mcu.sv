@@ -7,18 +7,23 @@
 //   The plusargs SW_BUILD_DIR and SW give the folder of the built images and
 //   the name of the program. While the reset is active, boot_rom.bin is written
 //   into the boot ROM and <SW>.bin into the initial contents of the RAM, both
-//   packed into 64-bit words. A UART receiver prints every character the
-//   program sends, at 32 clock cycles per bit. The run ends when the program
-//   writes tohost, the last 16 bytes of the RAM: bit 0 is set and the bits
-//   above are the exit code, 0 for a pass. It ends with a fatal error on any
-//   other exit code, or when the program has not ended after MAX_CYCLES clock
-//   cycles. The real-time clock of the CLINT ticks every 16 clock cycles and
-//   the JTAG port is held idle. Dumps activity.vcd, limited to the pipeline,
-//   when compiled with VCD. The DUT instance is named dut.
+//   packed into 64-bit words. With BOOT_SELECT the RAM is left empty: the core
+//   waits in the boot ROM for a debugger, which loads the program. A UART
+//   receiver prints every character the program sends, at 32 clock cycles per
+//   bit. The run ends when the program writes tohost, the last 16 bytes of the
+//   RAM: bit 0 is set and the bits above are the exit code, 0 for a pass. It
+//   ends with a fatal error on any other exit code, or when the program has not
+//   ended after MAX_CYCLES clock cycles. The real-time clock of the CLINT ticks
+//   every 16 clock cycles. The JTAG port of the system is the port of the
+//   testbench: the C++ top (tb_top_mini_mcu.cpp) drives it, from a debugger or
+//   idle. Dumps activity.vcd, limited to the pipeline, when compiled with VCD.
+//   The DUT instance is named dut.
 //
 // Parameters:
-//   MAX_CYCLES  - clock cycles after which the run is stopped as failed
-//   BOOT_SELECT - boot ROM entry: 0 jumps to the RAM, 1 waits for the debugger
+//   MAX_CYCLES  - clock cycles after which the run is stopped as failed; 0 for
+//                 no limit
+//   BOOT_SELECT - boot ROM entry: 0 jumps to the program preloaded in the RAM,
+//                 1 waits for the debugger with the RAM empty
 // -----------------------------------------------------------------------------
 
 `timescale 1 ns/1 ps
@@ -35,6 +40,11 @@ module tb_top_mini_mcu
 #(
     parameter int MAX_CYCLES  = 1000000,
     parameter bit BOOT_SELECT = 1'b0
+)(
+    input  logic jtag_tck_i,
+    input  logic jtag_tms_i,
+    input  logic jtag_tdi_i,
+    output logic jtag_tdo_o
 );
 
     localparam real CLK_PERIOD = `CLK_PERIOD_NS;
@@ -64,11 +74,11 @@ module tb_top_mini_mcu
         .rst_ni       (rst_ni),
         .boot_select_i(BOOT_SELECT),
         .rtc_i        (rtc_i),
-        .jtag_tck_i   (1'b0),
-        .jtag_tms_i   (1'b1),
+        .jtag_tck_i   (jtag_tck_i),
+        .jtag_tms_i   (jtag_tms_i),
         .jtag_trst_ni (rst_ni),
-        .jtag_tdi_i   (1'b0),
-        .jtag_tdo_o   (),
+        .jtag_tdi_i   (jtag_tdi_i),
+        .jtag_tdo_o   (jtag_tdo_o),
         .uart_rx_i    (1'b1),
         .uart_tx_o    (uart_tx)
     );
@@ -129,18 +139,20 @@ module tb_top_mini_mcu
         end
         $fclose(fd);
 
-        fd = open_image(sw);
-        c  = $fgetc(fd);
-        for (int i = 0; c >= 0; i++) begin
-            dut.memory_subsystem_i.ram_i.init_val[i/8][8*(i%8) +: 8] = c[7:0];
-            c = $fgetc(fd);
+        if (!BOOT_SELECT) begin
+            fd = open_image(sw);
+            c  = $fgetc(fd);
+            for (int i = 0; c >= 0; i++) begin
+                dut.memory_subsystem_i.ram_i.init_val[i/8][8*(i%8) +: 8] = c[7:0];
+                c = $fgetc(fd);
+            end
+            $fclose(fd);
         end
-        $fclose(fd);
 
         repeat (RESET_CYCLES) @(posedge clk_i);
         rst_ni = 1'b1;
 
-        for (cycles = 0; cycles < MAX_CYCLES && !tohost_valid; cycles++) begin
+        for (cycles = 0; (MAX_CYCLES == 0 || cycles < MAX_CYCLES) && !tohost_valid; cycles++) begin
             @(posedge clk_i);
         end
 

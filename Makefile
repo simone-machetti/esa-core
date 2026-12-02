@@ -63,6 +63,7 @@ MARCH                ?= rv32imac_zicsr
 MABI                 ?= ilp32
 SW_PREFIX            ?= riscv-none-elf-
 SW_CFLAGS            ?= -O2 -g -mcmodel=medany
+SIM_ARGS             ?= none
 
 PROJ_DIR := $(REPO_HOME)/projects/$(PROJECT)
 
@@ -128,6 +129,7 @@ export SEL_MARCH                := $(MARCH)
 export SEL_MABI                 := $(MABI)
 export SEL_SW_PREFIX            := $(SW_PREFIX)
 export SEL_SW_CFLAGS            := $(SW_CFLAGS)
+export SEL_SIM_ARGS             := $(SIM_ARGS)
 
 .PHONY: init vendor sw-pkg sw sim-build sim-run sim syn pnr post-syn-sta post-syn-sim post-syn-dpa post-pnr-sta post-pnr-sim post-pnr-dpa open-odb clean-all clean-sim clean-imp
 
