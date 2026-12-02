@@ -12,7 +12,7 @@
 
 #include <stdio.h>
 #include "clint.h"
-#include "irq.h"
+#include "trap.h"
 
 #define TIMER_TICKS 50
 #define LATE_TICKS  10

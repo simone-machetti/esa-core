@@ -22,7 +22,7 @@
 #define PLIC_H
 
 #include <stdint.h>
-#include "irq.h"
+#include "trap.h"
 
 void     plic_init(void);
 void     plic_enable(unsigned source, unsigned priority, irq_handler_t handler);

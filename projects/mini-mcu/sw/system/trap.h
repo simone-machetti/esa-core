@@ -3,11 +3,18 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Description:
-//   Interrupts of the core. The core has one trap entry, so the table of
-//   handlers is in software: the entry calls irq_dispatch, which calls the
-//   handler registered for the cause of the interrupt. A handler is a plain C
-//   function; it runs with the interrupts off, must remove the reason of its
-//   interrupt before it returns, and must not use floating point.
+//   Traps of the core: what happens after the trap entry of crt0.S, which
+//   calls trap_handler for an exception and irq_dispatch for an interrupt.
+//
+//   An exception does not return. The default trap_handler prints the cause,
+//   the address and the value of the trap and ends the program with exit code
+//   1; it is weak, so a program can define its own.
+//
+//   An interrupt returns to the program. The core has one trap entry, so the
+//   table of handlers is in software: irq_dispatch calls the handler
+//   registered for the cause of the interrupt. A handler is a plain C function;
+//   it runs with the interrupts off, must remove the reason of its interrupt
+//   before it returns, and must not use floating point.
 //
 //     irq_register  sets the handler of a cause and enables that interrupt; a
 //                   null handler disables it
@@ -20,8 +27,8 @@
 //   the PLIC, which has its own table of sources (drivers/plic.h).
 // -----------------------------------------------------------------------------
 
-#ifndef IRQ_H
-#define IRQ_H
+#ifndef TRAP_H
+#define TRAP_H
 
 #define IRQ_SOFTWARE 3
 #define IRQ_TIMER    7
@@ -29,6 +36,7 @@
 
 typedef void (*irq_handler_t)(void);
 
+void trap_handler(unsigned long cause, unsigned long epc, unsigned long tval);
 void irq_register(unsigned cause, irq_handler_t handler);
 void irq_enable(void);
 void irq_disable(void);

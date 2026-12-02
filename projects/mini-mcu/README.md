@@ -86,13 +86,13 @@ With `VCD=1` the run dumps `activity.vcd`, limited to the core. Every run also w
 
 ## Software
 
-| Folder                | Content                                                                                                                             |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `sw/system/`          | Startup code and trap entry, interrupt table, default trap handler, C library hooks, linker script and the header of the memory map |
-| `sw/drivers/`         | One driver per peripheral: `uart`, `clint`, `plic`                                                                                  |
-| `sw/boot_rom/`        | The boot ROM code                                                                                                                   |
-| `sw/tests/<program>/` | One folder per program of ours                                                                                                      |
-| `sw/vendor/`          | Vendored software: the RISC-V ISA tests                                                                                             |
+| Folder                | Content                                                                                                                                             |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sw/system/`          | Startup code and trap entry, the default exception handler and the interrupt table, C library hooks, linker script and the header of the memory map |
+| `sw/drivers/`         | One driver per peripheral: `uart`, `clint`, `plic`                                                                                                  |
+| `sw/boot_rom/`        | The boot ROM code                                                                                                                                   |
+| `sw/tests/<program>/` | One folder per program of ours                                                                                                                      |
+| `sw/vendor/`          | Vendored software: the RISC-V ISA tests                                                                                                             |
 
 A program is plain C with a `main`: `printf` goes to the UART and the value `main` returns is the exit code of the run. To add one, put its sources in a new folder under `sw/tests/` and select it with `SW_DIR=tests/<program>`. `SW` picks single files out of a folder that holds several programs, as the ISA tests do. The system and the drivers are compiled into every program; what a program does not use is dropped at link time.
 
@@ -111,7 +111,7 @@ The core has a single trap entry, so the table of handlers is in software, on tw
 
 | Level                                                               | Table              | Filled with    | Header                      |
 | ------------------------------------------------------------------- | ------------------ | -------------- | --------------------------- |
-| Cause of the interrupt: software and timer (CLINT), external (PLIC) | in `sw/system/`    | `irq_register` | [irq.h](sw/system/irq.h)    |
+| Cause of the interrupt: software and timer (CLINT), external (PLIC) | in `sw/system/`    | `irq_register` | [trap.h](sw/system/trap.h)  |
 | Source of an external interrupt: the UART is source `UART_IRQ`      | in the PLIC driver | `plic_enable`  | [plic.h](sw/drivers/plic.h) |
 
 A handler is a plain C function. It runs with the interrupts off, must remove the reason of its interrupt in the peripheral before it returns, and must not use floating point: the trap entry saves the integer registers only. An exception does not return: the default handler prints its cause and ends the program with exit code 1.
