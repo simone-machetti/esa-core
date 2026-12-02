@@ -8,7 +8,8 @@
 //   target of the CVA6 repository (Thales) and are changed for an embedded,
 //   bare-metal core that always has caches next to it: instruction and data
 //   caches (HPDcache) on one AXI bus, atomics, the cycle and instruction
-//   counters and debug support on, the CV-X-IF interface off by default.
+//   counters, the software interrupt and debug support on, the CV-X-IF
+//   interface off by default.
 //   The fields are described where they are declared, in config_pkg.sv; here
 //   they are grouped by topic: basics, technology, pipeline, branch
 //   prediction, instruction-set extensions, CV-X-IF, privilege and system,
@@ -108,7 +109,7 @@ package top_esa_core_pkg;
         RVS:                      bit'(0),
         RVU:                      bit'(0),
         MmuPresent:               bit'(0),
-        SoftwareInterruptEn:      bit'(0),
+        SoftwareInterruptEn:      bit'(1),
         PerfCounterEn:            bit'(0),
         TvalEn:                   bit'(0),
         DirectVecOnly:            bit'(1),

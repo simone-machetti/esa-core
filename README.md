@@ -66,7 +66,7 @@ This README documents the shared EDA flow: the `make` targets, their parameters,
 │       ├── README.md             # Project-specific documentation
 │       ├── rtl/                  # SystemVerilog source modules
 │       ├── tb/                   # Verilator SV testbenches
-│       ├── sw/                   # Bare-metal software (optional): common/, boot_rom/ and the programs
+│       ├── sw/                   # Bare-metal software (optional): system/, drivers/, boot_rom/ and the programs
 │       ├── scripts/              # Project-specific scripts (sweeps, floorplans, pin plans; run directly)
 │       ├── wiki/                 # Design-doc wiki (Obsidian vault)
 │       ├── sim/                  # Simulation outputs (generated)
@@ -286,7 +286,7 @@ make sw OUT_DIR=<name> SW_DIR=<folder> [SW="<file> ..."] [SW_INCLUDES="<folder> 
 | `SW_PREFIX`   | no       | Prefix of the cross-compiler tools; default `riscv-none-elf-`                                        |
 | `SW_CFLAGS`   | no       | Compiler options; default `-O2 -g -mcmodel=medany`                                                   |
 
-Compiles the files of the program together with every `.c` and `.S` file of `sw/common/`, links them against newlib-nano with `sw/common/link.ld`, and writes `<name>.elf`, `<name>.dump` (disassembly) and `<name>.bin` (raw image) to `projects/<PROJECT>/sim/<OUT_DIR>/sw/`. The program is named after the first file of `SW`, or after the folder when `SW` is not given. A folder that holds one program needs only `SW_DIR`; `SW` picks one program out of a folder that holds several, or lists the files of a program explicitly. A project with a `sw/boot_rom/` folder gets `boot_rom.elf`, `.dump` and `.bin` the same way, without the C library. The include path of a program is `sw/common/`, its own folder and the folders of `SW_INCLUDES`. The linker scripts go through the C preprocessor, so they can include headers.
+Compiles the files of the program together with every `.c` and `.S` file of `sw/system/` (startup code, C library hooks, linker script) and, when the project has it, of `sw/drivers/` (peripheral drivers), links them against newlib-nano with `sw/system/link.ld`, and writes `<name>.elf`, `<name>.dump` (disassembly) and `<name>.bin` (raw image) to `projects/<PROJECT>/sim/<OUT_DIR>/sw/`. The program is named after the first file of `SW`, or after the folder when `SW` is not given. A folder that holds one program needs only `SW_DIR`; `SW` picks one program out of a folder that holds several, or lists the files of a program explicitly. A project with a `sw/boot_rom/` folder gets `boot_rom.elf`, `.dump` and `.bin` the same way, without the C library. The include path of a program is `sw/system/`, `sw/drivers/`, its own folder and the folders of `SW_INCLUDES`. The linker scripts go through the C preprocessor, so they can include headers.
 
 ```bash
 make sw-pkg

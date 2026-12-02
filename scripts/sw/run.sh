@@ -26,7 +26,7 @@ build() {
     local name="$1" lib_flags="$2" link_script="$3" src_dir="$4"
     shift 4
 
-    local inc_flags=(-I"${PROJ}/sw/common" -I"${src_dir}" "${inc_extra[@]}")
+    local inc_flags=(-I"${PROJ}/sw/system" -I"${PROJ}/sw/drivers" -I"${src_dir}" "${inc_extra[@]}")
 
     "${SEL_SW_PREFIX}gcc" -E -P -x c "${inc_flags[@]}" "${link_script}" -o "${OUT}/${name}.ld"
 
@@ -56,7 +56,10 @@ if [ "${SEL_SW_INCLUDES}" != "none" ]; then
     done
 fi
 
-mapfile -t src_files < <(sources "${PROJ}/sw/common")
+mapfile -t src_files < <(sources "${PROJ}/sw/system")
+if [ -d "${PROJ}/sw/drivers" ]; then
+    mapfile -t -O "${#src_files[@]}" src_files < <(sources "${PROJ}/sw/drivers")
+fi
 if [ "${SEL_SW}" = "none" ]; then
     mapfile -t -O "${#src_files[@]}" src_files < <(sources "${SRC}")
 else
@@ -70,7 +73,7 @@ else
     done
 fi
 
-build "${SEL_SW_NAME}" "-nostartfiles --specs=nano.specs" "${PROJ}/sw/common/link.ld" "${SRC}" "${src_files[@]}"
+build "${SEL_SW_NAME}" "-nostartfiles --specs=nano.specs" "${PROJ}/sw/system/link.ld" "${SRC}" "${src_files[@]}"
 
 if [ -d "${PROJ}/sw/boot_rom" ]; then
     inc_extra=()

@@ -86,16 +86,17 @@ With `VCD=1` the run dumps `activity.vcd`, limited to the core. Every run also w
 
 ## Software
 
-| Folder                | Content                                                                                                  |
-| --------------------- | -------------------------------------------------------------------------------------------------------- |
-| `sw/common/`          | Startup code, trap handler, C library hooks, UART driver, linker script and the header of the memory map |
-| `sw/boot_rom/`        | The boot ROM code                                                                                        |
-| `sw/tests/<program>/` | One folder per program of ours                                                                           |
-| `sw/vendor/`          | Vendored software: the RISC-V ISA tests                                                                  |
+| Folder                | Content                                                                                                                             |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `sw/system/`          | Startup code and trap entry, interrupt table, default trap handler, C library hooks, linker script and the header of the memory map |
+| `sw/drivers/`         | One driver per peripheral: `uart`, `clint`, `plic`                                                                                  |
+| `sw/boot_rom/`        | The boot ROM code                                                                                                                   |
+| `sw/tests/<program>/` | One folder per program of ours                                                                                                      |
+| `sw/vendor/`          | Vendored software: the RISC-V ISA tests                                                                                             |
 
-A program is plain C with a `main`: `printf` goes to the UART and the value `main` returns is the exit code of the run. To add one, put its sources in a new folder under `sw/tests/` and select it with `SW_DIR=tests/<program>`. `SW` picks single files out of a folder that holds several programs, as the ISA tests do.
+A program is plain C with a `main`: `printf` goes to the UART and the value `main` returns is the exit code of the run. To add one, put its sources in a new folder under `sw/tests/` and select it with `SW_DIR=tests/<program>`. `SW` picks single files out of a folder that holds several programs, as the ISA tests do. The system and the drivers are compiled into every program; what a program does not use is dropped at link time.
 
-The constants of the memory map reach the C code through `sw/common/top_mini_mcu_pkg.h`. It is generated from [rtl/top_mini_mcu_pkg.sv](rtl/top_mini_mcu_pkg.sv) by [scripts/pkg2h.py](scripts/pkg2h.py), which `make sw-pkg` runs and every build runs first: do not edit it by hand, and commit it when the package changes.
+The constants of the memory map reach the C code through `sw/system/top_mini_mcu_pkg.h`. It is generated from [rtl/top_mini_mcu_pkg.sv](rtl/top_mini_mcu_pkg.sv) by [scripts/pkg2h.py](scripts/pkg2h.py), which `make sw-pkg` runs and every build runs first: do not edit it by hand, and commit it when the package changes.
 
 To try several programs on the same hardware, build the simulator once and run each program on it:
 
@@ -103,6 +104,33 @@ To try several programs on the same hardware, build the simulator once and run e
 make sim-build PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=sim_sw
 make sim-run   PROJECT=mini-mcu OUT_DIR=sim_sw SW_DIR=tests/hello_world
 ```
+
+### Interrupts
+
+The core has a single trap entry, so the table of handlers is in software, on two levels:
+
+| Level                                                               | Table              | Filled with    | Header                      |
+| ------------------------------------------------------------------- | ------------------ | -------------- | --------------------------- |
+| Cause of the interrupt: software and timer (CLINT), external (PLIC) | in `sw/system/`    | `irq_register` | [irq.h](sw/system/irq.h)    |
+| Source of an external interrupt: the UART is source `UART_IRQ`      | in the PLIC driver | `plic_enable`  | [plic.h](sw/drivers/plic.h) |
+
+A handler is a plain C function. It runs with the interrupts off, must remove the reason of its interrupt in the peripheral before it returns, and must not use floating point: the trap entry saves the integer registers only. An exception does not return: the default handler prints its cause and ends the program with exit code 1.
+
+Three things to know about the peripherals:
+
+- **Timer:** its compare register is 0 after reset, so the timer interrupt is already active. Set a time, or `CLINT_TIMER_OFF`, before enabling it.
+- **UART:** the driver uses divisor 2, one bit every 32 clock cycles. At divisor 1 the receiver of this UART has no clock; it can only send.
+- **Access time:** a peripheral register is slower to reach than the RAM: about 12 clock cycles for a read and 7 for a write, measured in a loop where a RAM read takes 5.
+
+### Peripheral tests
+
+One program per peripheral, each self-checking, with the number of errors as exit code:
+
+| Program       | Checks                                                                                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tests/clint` | the timer interrupt, taken once and at its time, and the software interrupt                                                                            |
+| `tests/plic`  | an external interrupt through the PLIC: masked by the threshold, held pending, taken once when let through, and not taken while its source is disabled |
+| `tests/uart`  | the UART in loopback: characters received by polling and by the receive interrupt                                                                      |
 
 ## ISA tests
 

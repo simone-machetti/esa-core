@@ -8,7 +8,7 @@
 //   the name of the program. While the reset is active, boot_rom.bin is written
 //   into the boot ROM and <SW>.bin into the initial contents of the RAM, both
 //   packed into 64-bit words. A UART receiver prints every character the
-//   program sends, at 16 clock cycles per bit. The run ends when the program
+//   program sends, at 32 clock cycles per bit. The run ends when the program
 //   writes tohost, the last 16 bytes of the RAM: bit 0 is set and the bits
 //   above are the exit code, 0 for a pass. It ends with a fatal error on any
 //   other exit code, or when the program has not ended after MAX_CYCLES clock
@@ -42,7 +42,7 @@ module tb_top_mini_mcu
     localparam real RTC_HALF   = CLK_PERIOD * 8.0;
 
     localparam int          RESET_CYCLES    = 8;
-    localparam int          UART_BIT_CYCLES = 16;
+    localparam int          UART_BIT_CYCLES = 32;
     localparam logic [63:0] TOHOST_ADDR     = RAM_BASE + RAM_SIZE - 64'd16;
 
     logic        clk_i;

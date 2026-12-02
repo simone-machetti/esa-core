@@ -11,7 +11,7 @@ index 0000000..4ed85c3
 +// Description:
 +//   Environment of the RISC-V ISA tests (sw/vendor/riscv_tests) for
 +//   top_mini_mcu: the macros every test is written with, mapped onto the
-+//   startup code of sw/common, so that a test is built and run like any other
++//   startup code of sw/system, so that a test is built and run like any other
 +//   program. It sits beside the environments of the upstream repository, and
 +//   is added to the vendored folder by a patch (sw/vendor/patches). The body of
 +//   the test is main. A test ends by calling exit with 0 when it passes, or
@@ -22,7 +22,7 @@ index 0000000..4ed85c3
 +//   Before the body, mstatus is cleared and the mode macro of the test is
 +//   applied, which enables the FPU for the floating-point tests. A test that
 +//   defines mtvec_handler takes the traps; the others leave them to the handler
-+//   of sw/common. Linker relaxation is off, since it relies on the global
++//   of sw/system. Linker relaxation is off, since it relies on the global
 +//   pointer, and compressed code is off unless a test turns it on, as in the
 +//   reference build of the tests.
 +// -----------------------------------------------------------------------------

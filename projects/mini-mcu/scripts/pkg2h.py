@@ -50,7 +50,7 @@ def main():
                                subsequent_indent="//   ")
         lines += [RULE, "", f"#ifndef {guard}", f"#define {guard}", ""]
         lines += [f"#define {define:<{width}} {value}" for define, value in defines]
-        (PROJECT / "sw" / "common" / f"{name}.h").write_text("\n".join(lines + ["", "#endif", ""]))
+        (PROJECT / "sw" / "system" / f"{name}.h").write_text("\n".join(lines + ["", "#endif", ""]))
 
 
 if __name__ == "__main__":
