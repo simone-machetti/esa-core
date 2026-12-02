@@ -26,6 +26,12 @@
 #   mode) and, with the FPU, uf (single precision) and at 64 bits ud (double
 #   precision). Every test that is vendored is run: those the core cannot run
 #   are left out of the vendoring manifest.
+#
+#   With COMPARE=1 the simulator is built with the trace (RVFI_ENABLE) and the
+#   trace of every test that passes is compared with the one of Spike
+#   (trace_compare.py); a test whose trace differs counts as failed. The tests
+#   of NO_COMPARE are not compared: their result depends on something Spike
+#   models differently.
 # -----------------------------------------------------------------------------
 
 set -euo pipefail
@@ -37,6 +43,11 @@ INCLUDES="vendor/riscv_test_env/mini_mcu ${ISA}/macros/scalar"
 SIM="${REPO_HOME}/projects/${PROJECT}/sim"
 GROUPS_ALL="ui um ua uc uzba uzbb uzbc uzbs mi uf ud"
 MAX_CYCLES=200000
+COMPARE="${COMPARE:-0}"
+NO_COMPARE="ua/lrsc mi/ma_addr mi/ma_fetch mi/mcsr"
+
+rvfi=""
+if [ "${COMPARE}" = "1" ]; then rvfi="RVFI_ENABLE=1"; fi
 
 configs=("$@")
 if [ "${#configs[@]}" -eq 0 ]; then
@@ -72,7 +83,14 @@ run_tests() {
             if make -C "${REPO_HOME}" sim-run PROJECT="${PROJECT}" OUT_DIR="${out}" \
                 SW_DIR="${ISA}/rv${xlen}${group}" SW="${name}" SW_INCLUDES="${INCLUDES}" \
                 MARCH="${march}" MABI="${mabi}" > "${log}" 2>&1; then
-                echo "${test} PASSED" >> "${SIM}/${out}/output/isa.log"
+                if [ "${COMPARE}" != "1" ] || [[ " ${NO_COMPARE} " == *" ${group}/${name} "* ]]; then
+                    echo "${test} PASSED" >> "${SIM}/${out}/output/isa.log"
+                elif "${REPO_HOME}/projects/${PROJECT}/scripts/trace_compare.py" "${SIM}/${out}/sw/${name}.elf" \
+                    "${SIM}/${out}/output/trace.log" "${march}_zicntr_zihpm" >> "${log}" 2>&1; then
+                    echo "${test} PASSED (trace matches)" >> "${SIM}/${out}/output/isa.log"
+                else
+                    echo "${test} FAILED (trace differs)" >> "${SIM}/${out}/output/isa.log"
+                fi
             else
                 echo "${test} FAILED ($(grep -o "exit code [0-9]*\|did not end" "${log}" | head -1))" >> "${SIM}/${out}/output/isa.log"
             fi
@@ -84,7 +102,7 @@ for config in "${configs[@]}"; do
     settings "${config}"
     echo "Building ${config}..."
     make -C "${REPO_HOME}" sim-build PROJECT="${PROJECT}" TOP_LEVEL="${TOP_LEVEL}" OUT_DIR="isa_${config}" \
-        DEFINES="XLEN=${xlen} DUAL_ISSUE=${dual} FPU=${fpu} CVXIF=0" PARAMS="MAX_CYCLES=${MAX_CYCLES}" > /dev/null
+        DEFINES="XLEN=${xlen} DUAL_ISSUE=${dual} FPU=${fpu} CVXIF=0 ${rvfi}" PARAMS="MAX_CYCLES=${MAX_CYCLES}" > /dev/null
 done
 
 echo "Running the tests..."

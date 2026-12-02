@@ -123,12 +123,15 @@ Three things have to be in place before the first `make` command, in this order.
 | KLayout     | the last place-and-route stage, the DEF-to-GDS merge; 0.28 or later, a system-wide install is fine | 0.30.9               |
 | RISC-V GCC  | compiling the programs the core runs in simulation; bare-metal, multilib (rv32 and rv64)           | 15.2.0 (xPack)       |
 | OpenOCD     | debugging a simulated core with GDB, through its JTAG port; needs the `remote_bitbang` adapter     | 0.12.0 (xPack)       |
+| Spike       | comparing the instruction trace of a simulation with the RISC-V reference simulator                | 1.1.1-dev (d56c7ec)  |
 
 Without KLayout the flow still produces the routed DEF and ODB, and stops with a clear error at the GDS stage.
 
 The RISC-V toolchain is the prebuilt [xPack GNU RISC-V Embedded GCC](https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack/releases) (`riscv-none-elf-gcc`): download the `linux-x64` archive and unpack it into its install dir. The shared flow does not call it; the project's software build does.
 
 OpenOCD is the prebuilt [xPack OpenOCD](https://github.com/xpack-dev-tools/openocd-xpack/releases): download the `linux-x64` archive and unpack it into its install dir. It is needed only to debug a simulation with GDB; GDB itself comes with the RISC-V toolchain.
+
+Spike is built from source ([riscv-isa-sim](https://github.com/riscv-software-src/riscv-isa-sim)): clone it with its submodules, then `configure --prefix=<install dir>`, `make` and `make install`. It needs the device tree compiler (`dtc`) to run. It is needed only to compare instruction traces.
 
 **2. Get the PDK.** `PDK_HOME` is a checkout of the [asap7-smic-n3-beol](https://github.com/simone-machetti/asap7-smic-n3-beol) platform repository: ASAP7's cell library under `vendor/asap7`, and one metal stack per variant under `beol/<name>` (see the `BEOL` parameter). It is ready to use as cloned:
 
@@ -144,6 +147,7 @@ git clone https://github.com/simone-machetti/asap7-smic-n3-beol.git /opt/pdks/as
 | `VERILATOR_HOME`, `YOSYS_HOME`, `YOSYS_SLANG_HOME`, `OPENSTA_HOME`, `OPENROAD_HOME` | Per-tool install dirs (conventionally `$EDA_HOME/<tool>`); each tool's `bin/` must be on `PATH`.                                                                  |
 | `RISCV_HOME`                                                                        | Install dir of the RISC-V toolchain (conventionally `$EDA_HOME/riscv`); its `bin/` must be on `PATH`.                                                             |
 | `OPENOCD_HOME`                                                                      | Install dir of OpenOCD (conventionally `$EDA_HOME/openocd`); its `bin/` must be on `PATH`. Optional: only for debugging with GDB.                                 |
+| `SPIKE_HOME`                                                                        | Install dir of Spike (conventionally `$EDA_HOME/spike`); its `bin/` must be on `PATH`. Optional: only for comparing instruction traces.                           |
 | `PDK_HOME`                                                                          | Checkout of the platform repository of step 2: the cell library under `vendor/asap7`, one metal stack per variant under `beol/<name>` (see the `BEOL` parameter). |
 
 A minimal `~/.bashrc` block — add this and adjust the two roots (`EDA_HOME` and `PDK_HOME`) to your machine:
@@ -165,6 +169,10 @@ export PATH=$RISCV_HOME/bin:$PATH
 # --- OpenOCD (debugging a simulation with GDB) ---
 export OPENOCD_HOME=$EDA_HOME/openocd
 export PATH=$OPENOCD_HOME/bin:$PATH
+
+# --- Spike (comparing instruction traces) ---
+export SPIKE_HOME=$EDA_HOME/spike
+export PATH=$SPIKE_HOME/bin:$PATH
 
 # --- PDK ---
 export PDK_HOME=/opt/pdks/asap7-smic-n3-beol

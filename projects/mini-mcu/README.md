@@ -12,7 +12,7 @@ source ../../sourceme.sh   # or: source sourceme.sh from the repository root
 make sim PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=sim_hello SW_DIR=tests/hello_world
 ```
 
-`mini-mcu` is selected with `PROJECT=mini-mcu` on every `make` command. The run builds the program, compiles the simulator and prints what the program sends over the UART, then a `PASSED` or `FAILED` line. Results go to `sim/sim_hello/`: the logs and the instruction trace in `output/`, the program and its disassembly in `sw/`.
+`mini-mcu` is selected with `PROJECT=mini-mcu` on every `make` command. The run builds the program, compiles the simulator and prints what the program sends over the UART, then a `PASSED` or `FAILED` line. Results go to `sim/sim_hello/`: the logs in `output/`, the program and its disassembly in `sw/`.
 
 ## Design
 
@@ -50,12 +50,13 @@ After reset the core starts in the boot ROM, which either jumps to the program i
 
 The core is configured with preprocessor defines, passed as `DEFINES="KEY=VAL ..."` to `make sim` and `make syn`:
 
-| Define       | Default | Meaning                                            |
-| ------------ | ------- | -------------------------------------------------- |
-| `XLEN`       | `32`    | Width of the core: `32` or `64`                    |
-| `DUAL_ISSUE` | `0`     | `1` issues up to two instructions per cycle        |
-| `FPU`        | `0`     | `1` adds the FPU: F at 32 bits, F and D at 64 bits |
-| `CVXIF`      | `0`     | `1` enables the coprocessor interface              |
+| Define        | Default | Meaning                                            |
+| ------------- | ------- | -------------------------------------------------- |
+| `XLEN`        | `32`    | Width of the core: `32` or `64`                    |
+| `DUAL_ISSUE`  | `0`     | `1` issues up to two instructions per cycle        |
+| `FPU`         | `0`     | `1` adds the FPU: F at 32 bits, F and D at 64 bits |
+| `CVXIF`       | `0`     | `1` enables the coprocessor interface              |
+| `RVFI_ENABLE` | unset   | `1` writes the instruction trace; simulation only  |
 
 The program must be compiled for the same instruction set, with `MARCH` and `MABI`:
 
@@ -83,7 +84,7 @@ make sim PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=sim_hello64 SW_DIR=test
 | `BOOT_SELECT` | `0`       | Boot ROM entry: `0` jumps to the program in the RAM, `1` waits for the debugger |
 | `PRELOAD`     | `1`       | `1` writes the program into the RAM before the run, `0` leaves the RAM empty    |
 
-With `VCD=1` the run dumps `activity.vcd`, limited to the core. Every run also writes `trace_hart_0.dasm`, the cycle and address of each instruction the core completes. The bench has no gate-level branch yet.
+With `VCD=1` the run dumps `activity.vcd`, limited to the core. With `DEFINES="RVFI_ENABLE=1"` it writes `trace.log`, the list of the instructions the core executed (see [Instruction trace](#instruction-trace)). The bench has no gate-level branch yet.
 
 The JTAG port of the system is the port of the testbench. The simulation has a C++ top, `tb/tb_top_mini_mcu.cpp`, which runs the main loop and drives that port: idle in a normal run, or from a debugger (see [Debugging with GDB](#debugging-with-gdb)).
 
@@ -157,6 +158,14 @@ bash projects/mini-mcu/scripts/isa_tests.sh rv32_single  # one or more of them
 
 It builds each simulator once, runs the tests on it, and prints a table of the tests passed over the tests run, per configuration and group, followed by the failed tests. The logs are in `sim/isa_<configuration>/output/`.
 
+With `COMPARE=1` it also compares the trace of every test with Spike (see [Instruction trace](#instruction-trace)), and a test whose trace differs counts as failed:
+
+```bash
+COMPARE=1 bash projects/mini-mcu/scripts/isa_tests.sh rv32_single
+```
+
+Four tests are run but not compared, because the core and Spike legitimately behave differently in them: `ua/lrsc` (Spike drops the reservation every 5,000 instructions, so a store conditional that succeeds on the core can fail there), `mi/ma_addr` (`mtval`), `mi/ma_fetch` (`misa`) and `mi/mcsr` (`marchid`). They are listed in `NO_COMPARE` at the top of the script.
+
 | Group                          | Covers                                          | Runs on                            |
 | ------------------------------ | ----------------------------------------------- | ---------------------------------- |
 | `ui`                           | Base integer instructions                       | every configuration                |
@@ -169,6 +178,46 @@ It builds each simulator once, runs the tests on it, and prints a table of the t
 | `ud`                           | Double-precision floating point                 | 64-bit configurations with the FPU |
 
 Three tests are not vendored, because they need what the core does not have: `ui/ma_data` (misaligned data accesses, on which the core traps), `mi/breakpoint` (the debug trigger registers) and `mi/pmpaddr` (physical memory protection). The supervisor-mode tests are left out for the same reason: the core has machine mode only. To bring one back, remove it from the exclusions of [sw/vendor/riscv_tests.vendor.hjson](sw/vendor/riscv_tests.vendor.hjson) and run `make vendor`; the script runs every test it finds.
+
+## Instruction trace
+
+Built with `DEFINES="RVFI_ENABLE=1"`, a simulation writes `output/trace.log`: one line per instruction the core executed, in order, with what it changed.
+
+```bash
+make sim PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=sim_hello SW_DIR=tests/hello_world DEFINES="RVFI_ENABLE=1"
+```
+
+```text
+core   0: 3 0x80000000 (0x00002197) x3  0x80002000
+core   0: 3 0x8000002c (0x0002a023) mem 0x800014b0 0x00000000
+core   0: 3 0x80000426 (0x511c) x15 0x00000000 mem 0x8000147c
+```
+
+A line holds the privilege mode (`3` is machine mode), the address and the instruction word, then the register written with its new value, and the address of a memory access, followed by the data when it is a store. Read it next to the disassembly of the program, `sw/<program>.dump`. An instruction that traps is not in the trace, except `ecall`.
+
+The define makes the core drive its tracing interface (RVFI); the testbench turns it into the trace. Leave it off for synthesis.
+
+### Comparison with Spike
+
+The trace has the format of the commit log of [Spike](https://github.com/riscv-software-src/riscv-isa-sim), the RISC-V reference simulator, so the two can be compared: [scripts/trace_compare.py](scripts/trace_compare.py) runs Spike on the same program, saves its log as `output/spike.log`, and reports the first instruction where the two differ.
+
+```bash
+python3 projects/mini-mcu/scripts/trace_compare.py \
+    projects/mini-mcu/sim/sim_hello/sw/hello_world.elf \
+    projects/mini-mcu/sim/sim_hello/output/trace.log \
+    rv32imac_zicsr_zba_zbb_zbc_zbs_zicntr_zihpm
+```
+
+The last argument is the instruction set of the core, as Spike spells it: the `MARCH` of the configuration, plus what the core always has and `MARCH` leaves out, bit manipulation (`_zba_zbb_zbc_zbs`) and the counters (`_zicntr_zihpm`). The comparison starts at the first instruction of the program and ends when it writes `tohost`.
+
+Spike models the instruction set, not our system, so a comparison holds only as far as the program depends on nothing else:
+
+- **Peripherals.** Spike has its own, with no notion of our time. The comparison ends, without an error, at the first read of a peripheral that returns a different value, and says how far it got. Hello world matches up to the first wait on the UART; a program that prints nothing matches to the end.
+- **Interrupts** arrive at different instructions, so a program that uses them differs.
+- **Identification and counters.** `marchid`, `mvendorid` and `mimpid` are those of each implementation, and `mcycle` counts different things.
+- **Choices the specification leaves open.** The core has `mtval` always at zero and `misa` read-only; Spike does not. Spike drops the reservation of a load reserved every 5,000 instructions, so a store conditional can fail there and succeed on the core.
+
+`COMPARE=1` makes the ISA test script compare every test (see [ISA tests](#isa-tests)).
 
 ## Debugging with GDB
 
@@ -224,6 +273,7 @@ Project scripts, under [scripts/](scripts/):
 | Script                 | Use                                                                             |
 | ---------------------- | ------------------------------------------------------------------------------- |
 | `isa_tests.sh`         | runs the RISC-V ISA tests on the eight configurations of the core; run directly |
+| `trace_compare.py`     | compares the instruction trace of a simulation with Spike; run directly         |
 | `debug_test.sh`        | checks the debug path with OpenOCD and GDB; run directly                        |
 | `openocd.cfg`          | OpenOCD configuration for the simulation                                        |
 | `sdc_top_esa_core.tcl` | timing constraints of the core synthesized on its own, passed with `SDC=`       |

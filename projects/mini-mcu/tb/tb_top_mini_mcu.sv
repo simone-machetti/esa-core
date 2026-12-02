@@ -18,7 +18,13 @@
 //   ticks every 16 clock cycles. The JTAG port of the system is the port of the
 //   testbench: the C++ top (tb_top_mini_mcu.cpp) drives it, from a debugger or
 //   idle. Dumps activity.vcd, limited to the pipeline, when compiled with VCD.
-//   The DUT instance is named dut.
+//   When compiled with RVFI_ENABLE it writes trace.log, one line per executed
+//   instruction in the format of the commit log of Spike: privilege mode,
+//   address, instruction, then the register written with its value and the
+//   address of a memory access, followed by the data for a store. A load
+//   reserved is shown as a read and a store conditional that fails has no
+//   access. An instruction that traps is not in the trace, except ecall. The
+//   DUT instance is named dut.
 //
 // Parameters:
 //   MAX_CYCLES  - clock cycles after which the run is stopped as failed; 0 for
@@ -29,6 +35,8 @@
 // -----------------------------------------------------------------------------
 
 `timescale 1 ns/1 ps
+
+`include "rvfi_types.svh"
 
 `ifndef CLK_PERIOD_NS
 `define CLK_PERIOD_NS 10
@@ -173,5 +181,91 @@ module tb_top_mini_mcu
         $display("\ntop_mini_mcu: program %s PASSED in %0d cycles!\n", sw, cycles);
         $finish;
     end
+
+`ifdef RVFI_ENABLE
+    import top_esa_core_types_pkg::*;
+
+    typedef `RVFI_INSTR_T(CVA6Cfg)                rvfi_instr_t;
+    typedef `RVFI_CSR_ELMT_T(CVA6Cfg)             rvfi_csr_elmt_t;
+    typedef `RVFI_CSR_T(CVA6Cfg, rvfi_csr_elmt_t) rvfi_csr_t;
+    typedef `RVFI_TO_ITI_T(CVA6Cfg)               rvfi_to_iti_t;
+
+    rvfi_instr_t [CVA6Cfg.NrCommitPorts-1:0] rvfi_instr;
+
+    int    trace_fd;
+    string rd;
+    bit    lr;
+    bit    sc_fail;
+
+    cva6_rvfi #(
+        .CVA6Cfg            (CVA6Cfg),
+        .rvfi_instr_t       (rvfi_instr_t),
+        .rvfi_csr_t         (rvfi_csr_t),
+        .rvfi_probes_instr_t(rvfi_probes_instr_t),
+        .rvfi_probes_csr_t  (rvfi_probes_csr_t),
+        .rvfi_probes_t      (rvfi_probes_t),
+        .rvfi_to_iti_t      (rvfi_to_iti_t)
+    ) rvfi_i (
+        .clk_i        (clk_i),
+        .rst_ni       (rst_ni),
+        .rvfi_probes_i(dut.cpu_subsystem_i.top_esa_core_i.rvfi_probes_o),
+        .rvfi_instr_o (rvfi_instr),
+        .rvfi_to_iti_o(),
+        .rvfi_csr_o   ()
+    );
+
+    function automatic bit is_fp_rd(input logic [31:0] insn);
+        if (insn[1:0] != 2'b11) begin
+            return CVA6Cfg.FpPresent && insn[0] == 1'b0 &&
+                   (insn[15:13] == 3'b001 || (insn[15:13] == 3'b011 && CVA6Cfg.XLEN == 32));
+        end
+        case (insn[6:0])
+            7'b0000111, 7'b1000011, 7'b1000111, 7'b1001011, 7'b1001111: return 1'b1;
+            7'b1010011: return !(insn[31:27] inside {5'b10100, 5'b11000, 5'b11100});
+            default:    return 1'b0;
+        endcase
+    endfunction
+
+    function automatic bit is_atomic(input logic [31:0] insn, input logic [4:0] funct5);
+        return insn[6:0] == 7'b0101111 && insn[31:27] == funct5;
+    endfunction
+
+    initial begin
+        trace_fd = $fopen("trace.log", "w");
+        forever begin
+            @(posedge clk_i);
+            for (int i = 0; i < CVA6Cfg.NrCommitPorts; i++) begin
+                if (rst_ni && rvfi_instr[i].valid) begin
+                    $fwrite(trace_fd, "core   0: %0d 0x%h ", rvfi_instr[i].mode, rvfi_instr[i].pc_rdata);
+                    if (rvfi_instr[i].insn[1:0] != 2'b11) begin
+                        $fwrite(trace_fd, "(0x%h)", rvfi_instr[i].insn[15:0]);
+                    end else begin
+                        $fwrite(trace_fd, "(0x%h)", rvfi_instr[i].insn);
+                    end
+                    if (is_fp_rd(rvfi_instr[i].insn) || rvfi_instr[i].rd_addr != '0) begin
+                        rd = $sformatf("%s%0d", is_fp_rd(rvfi_instr[i].insn) ? "f" : "x", rvfi_instr[i].rd_addr);
+                        if (rvfi_instr[i].rd_addr < 10) begin
+                            rd = {rd, " "};
+                        end
+                        $fwrite(trace_fd, " %s 0x%h", rd, rvfi_instr[i].rd_wdata);
+                    end
+                    lr      = is_atomic(rvfi_instr[i].insn, 5'b00010);
+                    sc_fail = is_atomic(rvfi_instr[i].insn, 5'b00011) && rvfi_instr[i].rd_wdata != '0;
+                    if (!sc_fail && (rvfi_instr[i].mem_rmask != '0 || rvfi_instr[i].mem_wmask != '0)) begin
+                        $fwrite(trace_fd, " mem 0x%h", rvfi_instr[i].mem_addr[CVA6Cfg.XLEN-1:0]);
+                    end
+                    case (lr || sc_fail ? 0 : $countones(rvfi_instr[i].mem_wmask))
+                        0:       ;
+                        1:       $fwrite(trace_fd, " 0x%h", rvfi_instr[i].mem_wdata[ 7:0]);
+                        2:       $fwrite(trace_fd, " 0x%h", rvfi_instr[i].mem_wdata[15:0]);
+                        4:       $fwrite(trace_fd, " 0x%h", rvfi_instr[i].mem_wdata[31:0]);
+                        default: $fwrite(trace_fd, " 0x%h", rvfi_instr[i].mem_wdata);
+                    endcase
+                    $fwrite(trace_fd, "\n");
+                end
+            end
+        end
+    end
+`endif
 
 endmodule
