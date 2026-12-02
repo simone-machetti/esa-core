@@ -6,15 +6,16 @@
 //   Testbench for top_mini_mcu: runs a bare-metal program built by the flow.
 //   The plusargs SW_BUILD_DIR and SW give the folder of the built images and
 //   the name of the program. While the reset is active, boot_rom.bin is written
-//   into the boot ROM and <SW>.bin into the initial contents of the RAM, both
-//   packed into 64-bit words. With BOOT_SELECT the RAM is left empty: the core
-//   waits in the boot ROM for a debugger, which loads the program. A UART
-//   receiver prints every character the program sends, at 32 clock cycles per
-//   bit. The run ends when the program writes tohost, the last 16 bytes of the
-//   RAM: bit 0 is set and the bits above are the exit code, 0 for a pass. It
-//   ends with a fatal error on any other exit code, or when the program has not
-//   ended after MAX_CYCLES clock cycles. The real-time clock of the CLINT ticks
-//   every 16 clock cycles. The JTAG port of the system is the port of the
+//   into the boot ROM and, unless PRELOAD is 0, <SW>.bin into the initial
+//   contents of the RAM, both packed into 64-bit words. With BOOT_SELECT the
+//   core does not start the program: it waits in the boot ROM for a debugger,
+//   which starts the preloaded program or, with an empty RAM, loads it first. A
+//   UART receiver prints every character the program sends, at 32 clock cycles
+//   per bit. The run ends when the program writes tohost, the last 16 bytes of
+//   the RAM: bit 0 is set and the bits above are the exit code, 0 for a pass.
+//   It ends with a fatal error on any other exit code, or when the program has
+//   not ended after MAX_CYCLES clock cycles. The real-time clock of the CLINT
+//   ticks every 16 clock cycles. The JTAG port of the system is the port of the
 //   testbench: the C++ top (tb_top_mini_mcu.cpp) drives it, from a debugger or
 //   idle. Dumps activity.vcd, limited to the pipeline, when compiled with VCD.
 //   The DUT instance is named dut.
@@ -22,8 +23,9 @@
 // Parameters:
 //   MAX_CYCLES  - clock cycles after which the run is stopped as failed; 0 for
 //                 no limit
-//   BOOT_SELECT - boot ROM entry: 0 jumps to the program preloaded in the RAM,
-//                 1 waits for the debugger with the RAM empty
+//   BOOT_SELECT - boot ROM entry: 0 jumps to the program in the RAM, 1 waits
+//                 for the debugger
+//   PRELOAD     - 1 writes the program into the RAM, 0 leaves the RAM empty
 // -----------------------------------------------------------------------------
 
 `timescale 1 ns/1 ps
@@ -39,7 +41,8 @@ module tb_top_mini_mcu
     import top_mini_mcu_pkg::*;
 #(
     parameter int MAX_CYCLES  = 1000000,
-    parameter bit BOOT_SELECT = 1'b0
+    parameter bit BOOT_SELECT = 1'b0,
+    parameter bit PRELOAD     = 1'b1
 )(
     input  logic jtag_tck_i,
     input  logic jtag_tms_i,
@@ -139,7 +142,7 @@ module tb_top_mini_mcu
         end
         $fclose(fd);
 
-        if (!BOOT_SELECT) begin
+        if (PRELOAD) begin
             fd = open_image(sw);
             c  = $fgetc(fd);
             for (int i = 0; c >= 0; i++) begin

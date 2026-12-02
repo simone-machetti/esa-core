@@ -77,10 +77,11 @@ make sim PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=sim_hello64 SW_DIR=test
 
 `tb_top_mini_mcu` loads the boot ROM and the program into the memories, prints every character the program sends over the UART, and ends the run when the program exits: `PASSED` for exit code 0, an error for any other code. Its parameters are passed as `PARAMS="KEY=VAL ..."`:
 
-| Parameter     | Default   | Meaning                                                                                                      |
-| ------------- | --------- | ------------------------------------------------------------------------------------------------------------ |
-| `MAX_CYCLES`  | `1000000` | Clock cycles after which the run is stopped as failed; `0` for no limit                                      |
-| `BOOT_SELECT` | `0`       | Boot ROM entry: `0` jumps to the program preloaded in the RAM, `1` waits for the debugger with the RAM empty |
+| Parameter     | Default   | Meaning                                                                         |
+| ------------- | --------- | ------------------------------------------------------------------------------- |
+| `MAX_CYCLES`  | `1000000` | Clock cycles after which the run is stopped as failed; `0` for no limit         |
+| `BOOT_SELECT` | `0`       | Boot ROM entry: `0` jumps to the program in the RAM, `1` waits for the debugger |
+| `PRELOAD`     | `1`       | `1` writes the program into the RAM before the run, `0` leaves the RAM empty    |
 
 With `VCD=1` the run dumps `activity.vcd`, limited to the core. Every run also writes `trace_hart_0.dasm`, the cycle and address of each instruction the core completes. The bench has no gate-level branch yet.
 
@@ -180,7 +181,7 @@ GDB  --(port 3333)--  OpenOCD  --(port 9824)--  simulation
 The C++ top of the simulation, [tb/tb_top_mini_mcu.cpp](tb/tb_top_mini_mcu.cpp), holds the bridge: with `SIM_ARGS="+JTAG_PORT=9824"` it listens on that port and lets OpenOCD drive the JTAG pins. Without it the pins are idle and a run is as usual. A session takes three terminals:
 
 ```bash
-# 1. the simulation: the core waits in the boot ROM, the RAM is empty, no cycle limit
+# 1. the simulation: the program is in the RAM, the core waits in the boot ROM, no cycle limit
 make sim PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=sim_debug SW_DIR=tests/hello_world \
     PARAMS="BOOT_SELECT=1 MAX_CYCLES=0" DEFINES="HPDCACHE_ASSERT_OFF=1" SIM_ARGS="+JTAG_PORT=9824"
 
@@ -191,26 +192,29 @@ openocd -f projects/mini-mcu/scripts/openocd.cfg
 riscv-none-elf-gdb projects/mini-mcu/sim/sim_debug/sw/hello_world.elf
 (gdb) set remotetimeout 600
 (gdb) target extended-remote :3333
-(gdb) load
 (gdb) break main
+(gdb) set $pc = _start
 (gdb) continue
 ```
 
-`load` writes the program into the RAM through the debug module and sets the program counter to its start. From there GDB works as usual: breakpoints, stepping, registers, memory, variables.
+The program is already in the RAM, put there by the testbench, so the session starts at once: `set $pc = _start` sends the waiting core to the program. From there GDB works as usual: breakpoints, stepping, registers, memory, variables.
+
+To load the program over JTAG instead, as on a board, start the simulation with an empty RAM, `PARAMS="BOOT_SELECT=1 MAX_CYCLES=0 PRELOAD=0"`, and give `load` in place of `set $pc = _start`: it writes the program into the RAM through the debug module and sets the program counter to its start.
 
 What to expect:
 
-- **It is slow.** Every JTAG bit is a message between OpenOCD and the simulation. Loading hello world takes about a minute (84 bytes per second); larger programs take longer in proportion.
+- **It is slow.** Every JTAG bit is a message between OpenOCD and the simulation. Loading hello world over JTAG takes about a minute (84 bytes per second), and larger programs take longer in proportion: that is what preloading avoids.
 - **Breakpoints are software ones.** The core has no trigger module, so there are no hardware breakpoints or watchpoints. Software breakpoints work, since the program is in the RAM.
 - **`detach` leaves the core halted.** To let the program run on after a session, give `monitor resume` before quitting GDB. The simulation ends when the program does.
 - **The cache assertions must be off** (`HPDCACHE_ASSERT_OFF`). One of them, in the adapter of the instruction cache, fires when the debugger runs `fence.i` from the program buffer, which OpenOCD does before every memory access; the adapter handles that case, the assertion is stricter than it.
 - **To debug the 64-bit core**, add `XLEN=64` to `DEFINES` and build the program with `MARCH=rv64imac_zicsr MABI=lp64`.
 
-[scripts/debug_test.sh](scripts/debug_test.sh) runs the three programs and a fixed GDB session, and checks every step: load over JTAG, compare the RAM with the program, stop at `main`, step, stop at `_exit`, run to the end.
+[scripts/debug_test.sh](scripts/debug_test.sh) runs the three programs with a fixed GDB session and checks every step. It has two sessions: `preload`, on a preloaded program (stop at `main`, run to the end; about a minute), and `load`, over JTAG (load, compare the RAM with the program, stop at `main`, step, stop at `_exit`, run to the end; about four minutes).
 
 ```bash
-bash projects/mini-mcu/scripts/debug_test.sh      # 32 bits
-bash projects/mini-mcu/scripts/debug_test.sh 64   # 64 bits
+bash projects/mini-mcu/scripts/debug_test.sh             # both sessions, 32 bits
+bash projects/mini-mcu/scripts/debug_test.sh 64          # both sessions, 64 bits
+bash projects/mini-mcu/scripts/debug_test.sh 32 preload  # one session
 ```
 
 ## Scripts
