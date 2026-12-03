@@ -3021,8 +3021,8 @@ CVA6Cfg.NrCommitPorts
         end
       end
 
+      v_q <= 1'b0;
       if (CVA6Cfg.RVH) begin
-        v_q                      <= '0;
         mtval2_q                 <= {CVA6Cfg.XLEN{1'b0}};
         mtinst_q                 <= {CVA6Cfg.XLEN{1'b0}};
         hstatus_q                <= 64'b0;
@@ -3117,8 +3117,8 @@ CVA6Cfg.NrCommitPorts
           scbcfe_q <= scbcfe_d;
         end
       end
+      v_q <= CVA6Cfg.RVH ? v_d : 1'b0;
       if (CVA6Cfg.RVH) begin
-        v_q                      <= v_d;
         mtval2_q                 <= mtval2_d;
         mtinst_q                 <= mtinst_d;
         // hypervisor mode registers

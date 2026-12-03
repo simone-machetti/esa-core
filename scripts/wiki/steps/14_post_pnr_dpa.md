@@ -12,7 +12,7 @@ The most accurate power number the flow produces: measured switching activity on
 - Post-pnr switching activity `.vcd` (from POST-PNR-SIM)
 - Constraints, generated inline, clocks propagated
 - Hardened-block routed netlists `.v` + parasitics `.spef` (`MACRO_DIRS`, hierarchical results: the blocks are linked in full and annotated per instance, so macro internals are analyzed with real power tables)
-- Make parameters: `PROJECT`, `TOP_LEVEL`, `CLK_PERIOD_NS`, `OUT_DIR`, `NETLIST_DIR`, `VCD_DIR` (required); `TB`, `MACRO_DIRS`, `CORNER` (optional)
+- Make parameters: `PROJECT`, `TOP_LEVEL`, `CLK_PERIOD_NS`, `OUT_DIR`, `NETLIST_DIR`, `VCD_DIR` (required); `TB`, `VCD_SCOPE`, `MACRO_DIRS`, `CORNER` (optional)
 
 **Outputs**
 
@@ -83,7 +83,7 @@ Two-level parasitics. The parent SPEF annotates the top-level nets as usual. The
 
 ```tcl
 set vcd_verilator "$env(REPO_HOME)/projects/$env(SEL_PROJECT)/sim/$env(SEL_VCD_DIR)/output/activity.vcd"
-read_vcd -scope $env(SEL_TB)/dut $vcd_verilator
+read_vcd -scope $env(SEL_VCD_SCOPE) $vcd_verilator
 
 report_activity_annotation -report_annotated   > $REPORT_DIR/vcd_annotated.rpt
 report_activity_annotation -report_unannotated > $REPORT_DIR/vcd_unannotated.rpt
@@ -116,6 +116,7 @@ The summary — true totals, macros included — and, when macros exist, the per
 | `NETLIST_DIR` / `VCD_DIR` | make  | —                | The P&R run and its GLS activity                   |
 | `MACRO_DIRS`              | make  | none             | Enables full-view analysis + `power_macros.rpt`    |
 | `TB`                      | make  | `tb_<top_level>` | Must match the VCD-producing bench                 |
+| `VCD_SCOPE`               | make  | `<TB>/dut`       | Instance of the netlist in the VCD                 |
 | `CORNER`                  | make  | TT               | Liberty corner of the power tables (TT, FF or SS)  |
 
 ## Notes and caveats

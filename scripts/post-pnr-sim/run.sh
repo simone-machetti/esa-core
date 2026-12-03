@@ -34,6 +34,17 @@ if [ "${SEL_MACRO_DIRS}" != "none" ]; then
     done
 fi
 
+if [ "${SEL_SIM_RTL:-0}" = "1" ]; then
+    export SEL_GLS_FILELIST="${SIM}/build/gate_level.f"
+    cp "${REPO_HOME}/scripts/post-pnr-sim/filelist.f" "${SEL_GLS_FILELIST}"
+    printf '%s\n' "${macro_files[@]}" >> "${SEL_GLS_FILELIST}"
+    if [ "${SEL_SW_DIR}" != "none" ]; then
+        "${REPO_HOME}/scripts/sw/run.sh"
+    fi
+    "${REPO_HOME}/scripts/sim/build.sh"
+    exec "${REPO_HOME}/scripts/sim/run.sh" "$@"
+fi
+
 verilator \
     -sv \
     --build-jobs "${SEL_BUILD_JOBS}" \

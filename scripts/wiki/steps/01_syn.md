@@ -283,6 +283,13 @@ if {$env(SEL_LINK_BLACKBOXES) ne "0"} {
 Blackbox linking, part two: the real gate-level content of each blackboxed module is read back in, replacing the stubs — the final netlist is self-contained. Unless `LINK_BLACKBOXES=0`: then the stubs stay empty, which is what a hierarchical P&R needs to bind them to hard macros by name ([18_hierarchical.md](../concepts/hierarchical.md)).
 
 ```tcl
+yosys "setundef -zero"
+yosys "hilomap -hicell TIEHIx1_ASAP7_75t_R H -locell TIELOx1_ASAP7_75t_R L"
+```
+
+Constants become cells. After mapping, a pin or an output tied to 0 or 1 is still a constant in the netlist (an `assign out = 1'b1`, a `.SETN(1'h1)`), not a cell. OpenSTA reads that fine, but OpenROAD, which keeps only cells, pins and nets, cannot hold a constant: on reading it turns a constant pin into a net named `one_` or `zero_` that nothing drives, and it drops an output driven only by a constant altogether, so the netlist of the swap step leaves those outputs floating. `hilomap` drives every constant with a tie cell of its own (`TIEHI`, `TIELO`), which every tool keeps; `setundef -zero` first turns any undefined bit into a 0. One tie cell per constant pin is also what place-and-route ends with (`repair_tie_fanout` in placement), so the area report counts them. Timing analysis does not see the difference, since constants have no timing; a gate-level simulation of the block inside its design does.
+
+```tcl
 set stat_libs ""
 foreach lib [concat $rvt_libs $vt_libs] {
     append stat_libs " -liberty $lib"
@@ -299,10 +306,14 @@ if {!$partial_flatten && $env(SEL_KEEP_HIERARCHY) eq "0"} {
     yosys "rename -hide"
 }
 
+yosys "splitnets"
+yosys "opt_clean -purge"
+yosys "insbuf -buf BUFx2_ASAP7_75t_R A Y"
+
 yosys "write_verilog -noattr -noexpr -nodec $env(REPO_HOME)/projects/$env(SEL_PROJECT)/imp/$env(SEL_OUT_DIR)/output/netlist.v"
 ```
 
-Default runs flatten fully here (`rename -hide` replaces internal names with compact `_NNN_` identifiers). Emission flags produce the plainest possible structural Verilog: no attributes, no expressions (pure cell instances and wires), no decimal-constant sugar — maximally portable into OpenSTA/OpenROAD/Verilator.
+Default runs flatten fully here (`rename -hide` replaces internal names with compact `_NNN_` identifiers). `splitnets` and `opt_clean -purge` merge every net into the port or cell pin it is an alias of, so the only assignments left are those between two ports, such as an output that only repeats an input; `insbuf` replaces each with a buffer, the other construct OpenROAD cannot hold. Without the merge, `insbuf` would buffer every internal alias as well (25,000 buffers on the CVA6 core). Emission flags produce the plainest possible structural Verilog: no attributes, no expressions (pure cell instances and wires), no decimal-constant sugar — maximally portable into OpenSTA/OpenROAD/Verilator.
 
 ### Threshold-voltage swap — `scripts/syn/vt_swap.tcl` (`VT_SWAP=1`)
 

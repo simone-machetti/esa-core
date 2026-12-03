@@ -196,6 +196,7 @@ module store_buffer
       }
   );
   assign ypb_store_req_o.access_type = 1'b1;  //1 = data
+  assign ypb_store_req_o.kill_req = 1'b0;
 
   assign ypb_store_req_o.rready = '1;  //always ready
 

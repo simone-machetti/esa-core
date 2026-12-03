@@ -1,0 +1,13 @@
+diff --git a/cva6_hpicache_if_adapter.sv b/cva6_hpicache_if_adapter.sv
+index f4b228b..5a1ee68 100644
+--- a/cva6_hpicache_if_adapter.sv
++++ b/cva6_hpicache_if_adapter.sv
+@@ -136,7 +136,7 @@ module cva6_hpicache_if_adapter
+   end
+   //  }}}
+ 
+-  assign forward_fetch = ypb_fetch_req_i.preq;
++  assign forward_fetch = ypb_fetch_req_i.preq & ~forward_flush;
+ 
+   assign hpicache_req_fetch = '{
+           addr_offset: get_icache_addr_index(ypb_fetch_req_i.paddr),

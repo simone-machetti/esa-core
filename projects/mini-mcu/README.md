@@ -26,7 +26,7 @@ make sim PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=sim_hello SW_DIR=tests/
 | `peripheral_subsystem` | The timer and software interrupts (CLINT), the interrupt controller (PLIC) and the UART        |
 | `debug_subsystem`      | The RISC-V debug module behind JTAG                                                            |
 
-The core is the block under exploration and the only one meant for synthesis; today it is the pipeline of the OpenHW CVA6, kept in its own repository. The rest exists to run and debug programs on it. Every component that is not ours is vendored unmodified, the hardware under [rtl/vendor/](rtl/vendor/) and the software under [sw/vendor/](sw/vendor/), one folder and one manifest per repository; `make vendor PROJECT=mini-mcu` fetches them again with [scripts/vendor.py](scripts/vendor.py).
+The core is the block under exploration and the only one meant for synthesis; today it is the pipeline of the OpenHW CVA6, kept in its own repository. The rest exists to run and debug programs on it. Every component that is not ours is vendored, unmodified or with a few small patches kept next to it, the hardware under [rtl/vendor/](rtl/vendor/) and the software under [sw/vendor/](sw/vendor/), one folder and one manifest per repository; `make vendor PROJECT=mini-mcu` fetches them again with [scripts/vendor.py](scripts/vendor.py).
 
 After reset the core starts in the boot ROM, which either jumps to the program in the RAM or waits for the debugger. The memory map is in [rtl/top_mini_mcu_pkg.sv](rtl/top_mini_mcu_pkg.sv), the only place the hardware and the software take it from:
 
@@ -232,7 +232,7 @@ The C++ top of the simulation, [tb/tb_top_mini_mcu.cpp](tb/tb_top_mini_mcu.cpp),
 ```bash
 # 1. the simulation: the program is in the RAM, the core waits in the boot ROM, no cycle limit
 make sim PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=sim_debug SW_DIR=tests/hello_world \
-    PARAMS="BOOT_SELECT=1 MAX_CYCLES=0" DEFINES="HPDCACHE_ASSERT_OFF=1" SIM_ARGS="+JTAG_PORT=9824"
+    PARAMS="BOOT_SELECT=1 MAX_CYCLES=0" SIM_ARGS="+JTAG_PORT=9824"
 
 # 2. OpenOCD
 openocd -f projects/mini-mcu/scripts/openocd.cfg
@@ -255,8 +255,7 @@ What to expect:
 - **It is slow.** Every JTAG bit is a message between OpenOCD and the simulation. Loading hello world over JTAG takes about a minute (84 bytes per second), and larger programs take longer in proportion: that is what preloading avoids.
 - **Breakpoints are software ones.** The core has no trigger module, so there are no hardware breakpoints or watchpoints. Software breakpoints work, since the program is in the RAM.
 - **`detach` leaves the core halted.** To let the program run on after a session, give `monitor resume` before quitting GDB. The simulation ends when the program does.
-- **The cache assertions must be off** (`HPDCACHE_ASSERT_OFF`). One of them, in the adapter of the instruction cache, fires when the debugger runs `fence.i` from the program buffer, which OpenOCD does before every memory access; the adapter handles that case, the assertion is stricter than it.
-- **To debug the 64-bit core**, add `XLEN=64` to `DEFINES` and build the program with `MARCH=rv64imac_zicsr MABI=lp64`.
+- **To debug the 64-bit core**, add `DEFINES="XLEN=64"` and build the program with `MARCH=rv64imac_zicsr MABI=lp64`.
 
 [scripts/debug_test.sh](scripts/debug_test.sh) runs the three programs with a fixed GDB session and checks every step. It has two sessions: `preload`, on a preloaded program (stop at `main`, run to the end; about a minute), and `load`, over JTAG (load, compare the RAM with the program, stop at `main`, step, stop at `_exit`, run to the end; about four minutes).
 
@@ -265,6 +264,31 @@ bash projects/mini-mcu/scripts/debug_test.sh             # both sessions, 32 bit
 bash projects/mini-mcu/scripts/debug_test.sh 64          # both sessions, 64 bits
 bash projects/mini-mcu/scripts/debug_test.sh 32 preload  # one session
 ```
+
+## Synthesis, gate-level simulation and power
+
+Only the core, `top_esa_core`, is synthesized. Its netlist is then simulated inside the RTL system, running a program, and the activity of the core feeds the power analysis. The three steps must agree on the configuration (`DEFINES`) and the clock period. For the 32-bit dual-issue core at 1.1 GHz:
+
+```bash
+# 1. synthesis of the core
+make syn PROJECT=mini-mcu TOP_LEVEL=top_esa_core OUT_DIR=syn_core CLK_PERIOD_NS=0.909 CORNER=FF \
+    DEFINES="XLEN=32 DUAL_ISSUE=1" SDC=projects/mini-mcu/scripts/sdc_top_esa_core.tcl \
+    VT_SWAP=1 BUF_OUTPUTS=1 ABC_SCRIPT=abc_speed SWAP_SIZEUP=1 SWAP_TNS=0 SWAP_LAST_GASP=0 SWAP_REPAIRS=50
+
+# 2. the netlist inside the system, running hello world, with the activity of the core
+make post-syn-sim PROJECT=mini-mcu TOP_LEVEL=top_mini_mcu OUT_DIR=gls_hello SIM_RTL=1 \
+    NETLIST_DIR=syn_core VT_SWAP=1 VCD=1 CLK_PERIOD_NS=0.909 BUILD_JOBS=6 \
+    DEFINES="XLEN=32 DUAL_ISSUE=1" SW_DIR=tests/hello_world
+
+# 3. power of the core
+make post-syn-dpa PROJECT=mini-mcu TOP_LEVEL=top_esa_core OUT_DIR=dpa_hello CLK_PERIOD_NS=0.909 CORNER=FF \
+    NETLIST_DIR=syn_core VT_SWAP=1 VCD_DIR=gls_hello SDC=projects/mini-mcu/scripts/sdc_top_esa_core.tcl \
+    VCD_SCOPE=tb_top_mini_mcu/dut/cpu_subsystem_i/top_esa_core_i
+```
+
+`SIM_RTL=1` builds the simulation as `make sim` does, with the netlist in place of the RTL of `top_esa_core`, so the program, the testbench and its C++ top are the usual ones. The VCD holds the core only. `VCD_SCOPE` tells the power analysis where the core is in it.
+
+The gate-level build takes about 11 minutes and 7 GB of memory, with `VCD=1` and 6 compile jobs. Hello world then runs in 15 seconds and dumps a VCD of about 200 MB.
 
 ## Scripts
 

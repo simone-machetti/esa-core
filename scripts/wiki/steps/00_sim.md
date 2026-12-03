@@ -74,13 +74,24 @@ done < <(find "${PROJ}/rtl" -name "*.vlt" | sort)
 Every directory under `rtl/` becomes an include path, and any `.vlt` files are collected: Verilator *configuration* files carrying lint waivers and tracing rules, keeping pragma noise out of the RTL itself.
 
 ```bash
+gls_files=()
+gls_flags=()
+if [ -n "${SEL_GLS_FILELIST:-}" ]; then
+    gls_files=("${SEL_GLS_FILELIST}")
+    gls_flags=(-DPOST_SYN_SIM --x-initial fast --x-assign fast --output-split 20000
+               -Wno-SPECIFYIGN -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-UNDRIVEN
+               -f "${SEL_GLS_FILELIST}")
+fi
+
 src_files=()
 while IFS= read -r f; do
     src_files+=("$f")
-done < <(python3 "${REPO_HOME}/scripts/sim/sources.py" "${PROJ}/rtl")
+done < <(python3 "${REPO_HOME}/scripts/sim/sources.py" "${PROJ}/rtl" "${gls_files[@]}")
 ```
 
 The source list. Verilator finds a module on its own only in a file of the same name, and needs a package compiled before whatever uses it. `sources.py` therefore lists every `.sv` and `.v` file under `rtl/`, with the files that hold packages first, ordered so that each package comes after the packages it refers to. A project needs no file list.
+
+The gate-level part is empty in a normal run. A gate-level simulation of a block inside the RTL design (`make post-syn-sim SIM_RTL=1`, see [02_post_syn_sim.md](02_post_syn_sim.md)) sets `SEL_GLS_FILELIST` to its list of cell models and netlists: the build reads it, adds the gate-level options, and `sources.py` leaves out the RTL files that define a module the netlist also defines.
 
 ```bash
 main_flags=(--binary)
@@ -95,6 +106,9 @@ The main loop of the simulator. By default it is generated (`--binary`: a standa
 trace_flags=()
 if [ "${SEL_VCD:-0}" = "1" ]; then
     trace_flags=(--trace --trace-max-array 0 --trace-max-width 0 --output-split 20000 -DVCD)
+    if [ -n "${SEL_GLS_FILELIST:-}" ]; then
+        trace_flags+=(--trace-underscore)
+    fi
 fi
 ```
 
@@ -115,6 +129,7 @@ verilator \
     "${inc_flags[@]}" \
     "${vlt_files[@]}" \
     "${src_files[@]}" \
+    "${gls_flags[@]}" \
     --top-module "${SEL_TB}" \
     "${PROJ}/tb/${SEL_TB}.sv" \
     -Mdir "${SIM}/build/obj_dir" \

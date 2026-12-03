@@ -34,10 +34,19 @@ while IFS= read -r f; do
     vlt_files+=("$f")
 done < <(find "${PROJ}/rtl" -name "*.vlt" | sort)
 
+gls_files=()
+gls_flags=()
+if [ -n "${SEL_GLS_FILELIST:-}" ]; then
+    gls_files=("${SEL_GLS_FILELIST}")
+    gls_flags=(-DPOST_SYN_SIM --x-initial fast --x-assign fast --output-split 20000
+               -Wno-SPECIFYIGN -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-UNDRIVEN
+               -f "${SEL_GLS_FILELIST}")
+fi
+
 src_files=()
 while IFS= read -r f; do
     src_files+=("$f")
-done < <(python3 "${REPO_HOME}/scripts/sim/sources.py" "${PROJ}/rtl")
+done < <(python3 "${REPO_HOME}/scripts/sim/sources.py" "${PROJ}/rtl" "${gls_files[@]}")
 
 main_flags=(--binary)
 if [ -f "${PROJ}/tb/${SEL_TB}.cpp" ]; then
@@ -47,6 +56,9 @@ fi
 trace_flags=()
 if [ "${SEL_VCD:-0}" = "1" ]; then
     trace_flags=(--trace --trace-max-array 0 --trace-max-width 0 --output-split 20000 -DVCD)
+    if [ -n "${SEL_GLS_FILELIST:-}" ]; then
+        trace_flags+=(--trace-underscore)
+    fi
 fi
 
 verilator \
@@ -63,6 +75,7 @@ verilator \
     "${inc_flags[@]}" \
     "${vlt_files[@]}" \
     "${src_files[@]}" \
+    "${gls_flags[@]}" \
     --top-module "${SEL_TB}" \
     "${PROJ}/tb/${SEL_TB}.sv" \
     -Mdir "${SIM}/build/obj_dir" \

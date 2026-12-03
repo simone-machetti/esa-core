@@ -29,11 +29,20 @@ fi
 
 NETLIST="${PROJ}/imp/${SEL_NETLIST_DIR}/output/netlist.v"
 if [ "${SEL_VT_SWAP:-0}" != "0" ]; then
-    sed -E "s/_ASAP7_75t_(L|SL)\b/_ASAP7_75t_R/g; s/\(one_\)/(1'b1)/g; s/\(zero_\)/(1'b0)/g" \
-        "${NETLIST}" > "${SIM}/build/netlist.v"
+    sed -E "s/_ASAP7_75t_(L|SL)\b/_ASAP7_75t_R/g" "${NETLIST}" > "${SIM}/build/netlist.v"
     NETLIST="${SIM}/build/netlist.v"
 fi
 export SEL_SIM_NETLIST="${NETLIST}"
+
+if [ "${SEL_SIM_RTL:-0}" = "1" ]; then
+    export SEL_GLS_FILELIST="${SIM}/build/gate_level.f"
+    cp "${REPO_HOME}/scripts/post-syn-sim/filelist.f" "${SEL_GLS_FILELIST}"
+    if [ "${SEL_SW_DIR}" != "none" ]; then
+        "${REPO_HOME}/scripts/sw/run.sh"
+    fi
+    "${REPO_HOME}/scripts/sim/build.sh"
+    exec "${REPO_HOME}/scripts/sim/run.sh" "$@"
+fi
 
 verilator \
     -sv \

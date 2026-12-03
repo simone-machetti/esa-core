@@ -12,6 +12,8 @@
     rev: "90790e9061b359875a286ff2d7198b08e5f61819",
   },
 
+  patch_dir: "patches/cva6_cache",
+
   mapping: [
     { from: "core/cache_subsystem/axi_adapter.sv",                         to: "axi_adapter.sv" },
     { from: "core/cache_subsystem/cva6_hpdcache_if_adapter.sv",            to: "cva6_hpdcache_if_adapter.sv" },

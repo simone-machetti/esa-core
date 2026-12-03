@@ -78,6 +78,7 @@ module amo_buffer #(
       CVA6Cfg, {{64 - CVA6Cfg.PLEN{1'b0}}, amo_data_out.paddr}
   );
   assign ypb_amo_req_o.access_type = 1'b1;  //1 = data
+  assign ypb_amo_req_o.kill_req = 1'b0;
   assign ypb_amo_req_o.rready = amo_valid_commit_i;
 
 

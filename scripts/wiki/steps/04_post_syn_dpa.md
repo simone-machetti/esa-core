@@ -8,9 +8,9 @@ Power estimation from real switching activity: the gate-level simulation's VCD i
 
 - Post-syn netlist `.v`
 - Library of cells `.lib` (Liberty of the `CORNER`, RVT; with `VT_SWAP=1` also LVT and SLVT)
-- Post-syn switching activity `.vcd` (annotated onto scope `<TB>/dut`)
+- Post-syn switching activity `.vcd` (annotated onto scope `VCD_SCOPE`, default `<TB>/dut`)
 - Constraints, generated inline (as in POST-SYN-STA)
-- Make parameters: `PROJECT`, `TOP_LEVEL`, `CLK_PERIOD_NS`, `OUT_DIR`, `NETLIST_DIR`, `VCD_DIR` (required); `TB`, `KEEP_HIERARCHY`, `KEEP_MODULES`, `BLACKBOX_MODULES`, `VT_SWAP`, `CORNER` (optional)
+- Make parameters: `PROJECT`, `TOP_LEVEL`, `CLK_PERIOD_NS`, `OUT_DIR`, `NETLIST_DIR`, `VCD_DIR` (required); `TB`, `VCD_SCOPE`, `KEEP_HIERARCHY`, `KEEP_MODULES`, `BLACKBOX_MODULES`, `VT_SWAP`, `CORNER` (optional)
 
 **Outputs**
 
@@ -101,13 +101,13 @@ The shared scheme. Power analysis needs the clock for two reasons: activity norm
 
 ```tcl
 set vcd_verilator "$env(REPO_HOME)/projects/$env(SEL_PROJECT)/sim/$env(SEL_VCD_DIR)/output/activity.vcd"
-read_vcd -scope $env(SEL_TB)/dut $vcd_verilator
+read_vcd -scope $env(SEL_VCD_SCOPE) $vcd_verilator
 
 report_activity_annotation -report_annotated   > $REPORT_DIR/vcd_annotated.rpt
 report_activity_annotation -report_unannotated > $REPORT_DIR/vcd_unannotated.rpt
 ```
 
-The heart of the step. `read_vcd -scope <TB>/dut` aligns the VCD's hierarchy with the linked netlist: the bench's DUT instance — which the flow's bench convention therefore *requires* to be named `dut` — is mapped onto the design top, and every matching net receives its measured activity. The two annotation reports are the health check: the annotated count should cover essentially all pins, and the unannotated report should be near-empty. **A poor match does not error — it silently degrades** the estimate toward defaults, which is why the reports are always written and worth reading.
+The heart of the step. `read_vcd -scope <VCD_SCOPE>`, by default `<TB>/dut`, aligns the VCD's hierarchy with the linked netlist: the bench's DUT instance — which the flow's bench convention therefore *requires* to be named `dut` — is mapped onto the design top, and every matching net receives its measured activity. The two annotation reports are the health check: the annotated count should cover essentially all pins, and the unannotated report should be near-empty. **A poor match does not error — it silently degrades** the estimate toward defaults, which is why the reports are always written and worth reading.
 
 ```tcl
 report_power > $REPORT_DIR/power_summary.rpt
@@ -135,12 +135,14 @@ The summary table (internal/switching/leakage × sequential/combinational/clock/
 | `CLK_PERIOD_NS`                                    | make  | 1.0              | Frequency for normalization — power scales with it  |
 | `NETLIST_DIR` / `VCD_DIR`                          | make  | —                | The netlist and the activity trace to combine       |
 | `TB`                                               | make  | `tb_<top_level>` | Must match the bench that produced the VCD          |
+| `VCD_SCOPE`                                        | make  | `<TB>/dut`       | Instance of the netlist in the VCD                  |
 | `KEEP_HIERARCHY`/`KEEP_MODULES`/`BLACKBOX_MODULES` | make  | off              | Enables the per-instance report (match the syn run) |
 | `VT_SWAP`                                          | make  | 0                | `1` = also load LVT and SLVT (swapped netlists)     |
 | `CORNER`                                           | make  | TT               | Liberty corner of the power tables (TT, FF or SS)   |
 
 ## Notes and caveats
 
+- For a netlist simulated inside the RTL design (`SIM_RTL=1`), `TOP_LEVEL` is the netlist's module and `VCD_SCOPE` its full instance path in the VCD, for example `tb_top/dut/cpu_i`.
 - The `<TB>/dut` scope convention is load-bearing: a bench whose DUT instance is not named `dut` produces a silently unannotated (i.e. near-meaningless) analysis. Check `vcd_annotated.rpt` / `vcd_unannotated.rpt` on every new bench.
 - Zero-delay VCDs under-count glitches; treat absolute numbers accordingly and prefer A-vs-B comparisons under identical stimulus.
 - Pre-layout, wire capacitance is absent — post-route DPA on the same design runs noticeably higher, and the delta is real physics (wires, clock tree), not noise.

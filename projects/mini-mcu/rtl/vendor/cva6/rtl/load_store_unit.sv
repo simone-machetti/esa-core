@@ -354,6 +354,7 @@ module load_store_unit
     assign itlb_miss_o = 1'b0;
     assign dtlb_miss_o = 1'b0;
     assign dtlb_hit = 1'b1;
+    assign ypb_mmu_ptw_req_o = '0;
 
     //  The PMP checks the request in the cycle it is presented.
     assign pmp_translation_valid = translation_req;

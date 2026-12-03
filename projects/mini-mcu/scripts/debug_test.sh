@@ -22,10 +22,6 @@
 #   commands of the session. The script prints one line per check and its exit
 #   code is 1 when a check failed. The logs of a session are in
 #   sim/debug_rv<width>_<session>/output/: run.log, openocd.log and gdb.log.
-#
-#   The cache assertions are off in these builds (HPDCACHE_ASSERT_OFF): one of
-#   them, in the adapter of the instruction cache, fires when the debugger runs
-#   fence.i from the program buffer, although the adapter handles that case.
 # -----------------------------------------------------------------------------
 
 set -euo pipefail
@@ -80,7 +76,7 @@ session() {
 
     echo "Session ${name}: building the simulator..."
     make -C "${REPO_HOME}" sim-build PROJECT="${PROJECT}" TOP_LEVEL="${TOP_LEVEL}" OUT_DIR="${out}" \
-        PARAMS="BOOT_SELECT=1 MAX_CYCLES=0 PRELOAD=${preload}" DEFINES="XLEN=${xlen} HPDCACHE_ASSERT_OFF=1" > /dev/null
+        PARAMS="BOOT_SELECT=1 MAX_CYCLES=0 PRELOAD=${preload}" DEFINES="XLEN=${xlen}" > /dev/null
 
     echo "Session ${name}: running the simulation, OpenOCD and GDB..."
     make -C "${REPO_HOME}" sim-run PROJECT="${PROJECT}" OUT_DIR="${out}" SW_DIR="tests/${PROGRAM}" \

@@ -71,7 +71,7 @@ if {$env(SEL_SDC) ne "none"} {
 # VCD-based switching activity
 # -----------------------------------------------------------------------------
 set vcd_verilator "$env(REPO_HOME)/projects/$env(SEL_PROJECT)/sim/$env(SEL_VCD_DIR)/output/activity.vcd"
-read_vcd -scope $env(SEL_TB)/dut $vcd_verilator
+read_vcd -scope $env(SEL_VCD_SCOPE) $vcd_verilator
 
 report_activity_annotation -report_annotated   > $REPORT_DIR/vcd_annotated.rpt
 report_activity_annotation -report_unannotated > $REPORT_DIR/vcd_unannotated.rpt

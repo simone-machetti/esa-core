@@ -392,7 +392,8 @@ Outputs go to `projects/<PROJECT>/imp/<OUT_DIR>/`.
 
 ```bash
 make post-syn-sim TOP_LEVEL=<top_level> CLK_PERIOD_NS=<val> OUT_DIR=<name> NETLIST_DIR=<netlist_dir> \
-    [TB=<testbench>] [PARAMS="KEY=VAL ..."] [VCD=1] [VT_SWAP=1]
+    [TB=<testbench>] [PARAMS="KEY=VAL ..."] [VCD=1] [VT_SWAP=1] \
+    [SIM_RTL=1] [DEFINES="KEY=VAL ..."] [SW_DIR=<dir>] [SW="file ..."] [SIM_ARGS="arg ..."]
 ```
 
 | Parameter       | Required | Description                                                                                          |
@@ -406,8 +407,14 @@ make post-syn-sim TOP_LEVEL=<top_level> CLK_PERIOD_NS=<val> OUT_DIR=<name> NETLI
 | `VCD`           | no       | `1` dumps `activity.vcd`; default `0`. Required by `post-syn-dpa`                                    |
 | `BUILD_JOBS`    | no       | Parallel compile jobs for Verilator; default `0`, every core. Lower it on a large gate-level netlist |
 | `VT_SWAP`       | no       | `1` simulates the LVT and SLVT cells of a netlist from a `VT_SWAP=1` synthesis with the RVT models   |
+| `SIM_RTL`       | no       | `1` simulates the netlist inside the RTL design of `TOP_LEVEL`; default `0`                          |
+| `DEFINES`       | no       | With `SIM_RTL=1`: the defines of the RTL, the same the netlist was synthesized with                  |
+| `SW_DIR`, `SW`  | no       | With `SIM_RTL=1`: the program to build and run, as for `make sim`                                    |
+| `SIM_ARGS`      | no       | With `SIM_RTL=1`: arguments passed to the simulator                                                  |
 
 Outputs go to `projects/<PROJECT>/sim/<OUT_DIR>/`. Compiles the testbench with the `POST_SYN_SIM` compile-time flag, which the bench uses to instantiate the synthesized netlist instead of the RTL. Synthesis flattens unpacked array ports into single vectors and drops parameters, so a bench that drives such a top-level needs a `POST_SYN_SIM` branch that instantiates the DUT without parameters and wires the flat ports.
+
+With `SIM_RTL=1` the netlist is a block inside the RTL design instead: `TOP_LEVEL` is the RTL top (with its testbench), `NETLIST_DIR` the synthesis of one of its modules. The simulator is built as by `make sim`, with the netlist and the cell models added and the RTL of every module the netlist defines left out, so the same testbench, C++ top, `DEFINES`, program (`SW_DIR`, `SW`, `MARCH`, `MABI`) and `SIM_ARGS` apply, and the run writes to `output/` as in `make sim`. The testbench needs no gate-level branch when the block keeps its port names; struct ports become vectors of the same width and still connect. Run it at the clock period of the synthesis: the toggle rates in the VCD scale with it.
 
 The ASAP7 sequential cells are read from `scripts/post-syn-sim/asap7_seq_behav.v` rather than from the PDK, because Verilator does not implement the 1995 UDP tables the PDK models are built on and miscompiles them silently. Add a model there if `dfflibmap` ever emits a cell it does not cover.
 
@@ -415,7 +422,7 @@ The ASAP7 sequential cells are read from `scripts/post-syn-sim/asap7_seq_behav.v
 
 ```bash
 make post-syn-dpa TOP_LEVEL=<top_level> CLK_PERIOD_NS=<val> OUT_DIR=<name> NETLIST_DIR=<netlist_dir> VCD_DIR=<vcd_dir> \
-    [TB=<testbench>] [KEEP_HIERARCHY=1] [KEEP_MODULES="mod ..."] [BLACKBOX_MODULES="mod ..."] [VT_SWAP=1] [CORNER=<TT|FF|SS>]
+    [TB=<testbench>] [VCD_SCOPE=<path>] [KEEP_HIERARCHY=1] [KEEP_MODULES="mod ..."] [BLACKBOX_MODULES="mod ..."] [VT_SWAP=1] [CORNER=<TT|FF|SS>]
 ```
 
 | Parameter          | Required         | Description                                                                           |
@@ -426,13 +433,14 @@ make post-syn-dpa TOP_LEVEL=<top_level> CLK_PERIOD_NS=<val> OUT_DIR=<name> NETLI
 | `NETLIST_DIR`      | yes              | Directory containing the synthesized netlist from `make syn`                          |
 | `VCD_DIR`          | yes              | Directory containing `activity.vcd` from `make post-syn-sim VCD=1`                    |
 | `TB`               | no               | Testbench module the VCD was dumped from; default `tb_<top_level>`                    |
+| `VCD_SCOPE`        | no               | Instance of the netlist in the VCD, `/`-separated; default `<TB>/dut`                 |
 | `KEEP_HIERARCHY`   | no (default: 0)  | Also generate `power_hierarchy.rpt` with a per-instance breakdown                     |
 | `KEEP_MODULES`     | no               | Same effect as `KEEP_HIERARCHY=1` on the report; pass the value used at synthesis     |
 | `BLACKBOX_MODULES` | no               | Same effect as `KEEP_HIERARCHY=1` on the report; pass the value used at synthesis     |
 | `VT_SWAP`          | no               | `1` also loads the LVT and SLVT libraries, for a netlist from a `VT_SWAP=1` synthesis |
 | `CORNER`           | no (default: TT) | Liberty corner of the power tables: `TT`, `FF` or `SS`                                |
 
-Outputs go to `projects/<PROJECT>/imp/<OUT_DIR>/`. The VCD is annotated onto the scope `<TB>/dut`, so the testbench must name its DUT instance `dut`. `report/vcd_annotated.rpt` and `report/vcd_unannotated.rpt` list how many pins were annotated — a low count means the scope did not match and the power numbers are estimates, not measurements.
+Outputs go to `projects/<PROJECT>/imp/<OUT_DIR>/`. The VCD is annotated onto the scope `VCD_SCOPE`, by default `<TB>/dut`, so the testbench must name its DUT instance `dut`. For a netlist simulated inside the RTL design (`SIM_RTL=1`), `TOP_LEVEL` is the netlist's module and `VCD_SCOPE` its full instance path, for example `tb_top/dut/cpu_i`. `report/vcd_annotated.rpt` and `report/vcd_unannotated.rpt` list how many pins were annotated — a low count means the scope did not match and the power numbers are estimates, not measurements.
 
 The per-instance report needs a netlist with module boundaries, so pass the same hierarchy parameters that were used for `make syn`.
 
@@ -507,19 +515,20 @@ Same interface and reports as `make post-syn-sta`, but `NETLIST_DIR` points at a
 
 ```bash
 make post-pnr-sim TOP_LEVEL=<top_level> CLK_PERIOD_NS=<val> OUT_DIR=<name> NETLIST_DIR=<pnr_dir> \
-    [TB=<testbench>] [PARAMS="KEY=VAL ..."] [VCD=1] [MACRO_DIRS="dir ..."]
+    [TB=<testbench>] [PARAMS="KEY=VAL ..."] [VCD=1] [MACRO_DIRS="dir ..."] \
+    [SIM_RTL=1] [DEFINES="KEY=VAL ..."] [SW_DIR=<dir>] [SW="file ..."] [SIM_ARGS="arg ..."]
 ```
 
-Same interface and testbench conventions as `make post-syn-sim` (including the `POST_SYN_SIM` compile-time flag), but simulates the routed netlist from a `make pnr` run. Pass `VCD=1` to dump the `activity.vcd` consumed by `make post-pnr-dpa`.
+Same interface and testbench conventions as `make post-syn-sim`, `SIM_RTL=1` included, (including the `POST_SYN_SIM` compile-time flag), but simulates the routed netlist from a `make pnr` run. Pass `VCD=1` to dump the `activity.vcd` consumed by `make post-pnr-dpa`.
 
 ### Post-place-and-route dynamic power analysis (OpenSTA)
 
 ```bash
 make post-pnr-dpa TOP_LEVEL=<top_level> CLK_PERIOD_NS=<val> OUT_DIR=<name> NETLIST_DIR=<pnr_dir> VCD_DIR=<vcd_dir> \
-    [TB=<testbench>] [MACRO_DIRS="dir ..."] [CORNER=<TT|FF|SS>]
+    [TB=<testbench>] [VCD_SCOPE=<path>] [MACRO_DIRS="dir ..."] [CORNER=<TT|FF|SS>]
 ```
 
-Same interface as `make post-syn-dpa`, but `NETLIST_DIR` points at a `make pnr` run: the routed netlist and `netlist.spef` are read, so power is parasitics-accurate. With `MACRO_DIRS`, the hardened blocks are analyzed in full and `power_macros.rpt` reports each macro's in-system power.
+Same interface as `make post-syn-dpa`, `VCD_SCOPE` included, but `NETLIST_DIR` points at a `make pnr` run: the routed netlist and `netlist.spef` are read, so power is parasitics-accurate. With `MACRO_DIRS`, the hardened blocks are analyzed in full and `power_macros.rpt` reports each macro's in-system power.
 
 ### Experiment automation
 
@@ -554,18 +563,20 @@ make clean-all                # remove all sim/ and imp/ directories
 | `OUT_DIR`              | all except clean-all            | directory name                    | Output subdirectory under `sim/` or `imp/`                                                                  |
 | `NETLIST_DIR`          | pnr, post-syn-*, post-pnr-*     | e.g. `syn_<top>`                  | Netlist run to consume (`make syn` for pnr/post-syn-*, `make pnr` for post-pnr-*)                           |
 | `VCD_DIR`              | post-syn-dpa, post-pnr-dpa      | e.g. `sim_<top>`                  | Directory containing `activity.vcd` from the matching gate-level simulation                                 |
+| `VCD_SCOPE`            | post-syn-dpa, post-pnr-dpa      | default `<TB>/dut`                | Instance of the netlist in the VCD, `/`-separated                                                           |
 | `PARAMS`               | sim, syn, post-*-sim            | `"KEY=VAL ..."`                   | Project-specific RTL elaboration parameters                                                                 |
 | `VCD`                  | sim, post-*-sim                 | `0` (default), `1`                | Enable Verilator tracing and dump `activity.vcd`                                                            |
+| `SIM_RTL`              | post-syn-sim, post-pnr-sim      | `0` (default), `1`                | Simulate the netlist inside the RTL design of `TOP_LEVEL`                                                   |
 | `BUILD_JOBS`           | sim, post-syn-sim, post-pnr-sim | count (default: `0` = every core) | Parallel compile jobs for Verilator; lower it on large gate-level netlists to bound the compile memory      |
-| `DEFINES`              | sim, sim-build, syn             | `"KEY=VAL ..."`                   | Project-specific preprocessor defines                                                                       |
-| `SW_DIR`               | sw, sim, sim-run                | folder (default: `none`)          | Folder of the program under `sw/`; `sim` and `sim-run` build it first and hand it to the testbench          |
-| `SW`                   | sw, sim, sim-run                | `"file ..."` (default: `none`)    | Source files of `SW_DIR` to build, without extension; `none` = every file of the folder                     |
-| `SW_INCLUDES`          | sw, sim, sim-run                | `"folder ..."` (default: `none`)  | Folders under `sw/` added to the include path of the program                                                |
-| `SIM_ARGS`             | sim, sim-run                    | `"arg ..."` (default: `none`)     | Arguments passed to the simulator when it runs                                                              |
-| `MARCH`                | sw, sim, sim-run                | default: `rv32imac_zicsr`         | Architecture of the compiler (`-march`)                                                                     |
-| `MABI`                 | sw, sim, sim-run                | default: `ilp32`                  | ABI of the compiler (`-mabi`)                                                                               |
-| `SW_PREFIX`            | sw, sim, sim-run                | default: `riscv-none-elf-`        | Prefix of the cross-compiler tools                                                                          |
-| `SW_CFLAGS`            | sw, sim, sim-run                | default: `-O2 -g -mcmodel=medany` | Compiler options                                                                                            |
+| `DEFINES`              | sim, sim-build, syn, post-*-sim | `"KEY=VAL ..."`                   | Project-specific preprocessor defines                                                                       |
+| `SW_DIR`               | sw, sim, sim-run, post-*-sim    | folder (default: `none`)          | Folder of the program under `sw/`; `sim` and `sim-run` build it first and hand it to the testbench          |
+| `SW`                   | sw, sim, sim-run, post-*-sim    | `"file ..."` (default: `none`)    | Source files of `SW_DIR` to build, without extension; `none` = every file of the folder                     |
+| `SW_INCLUDES`          | sw, sim, sim-run, post-*-sim    | `"folder ..."` (default: `none`)  | Folders under `sw/` added to the include path of the program                                                |
+| `SIM_ARGS`             | sim, sim-run, post-*-sim        | `"arg ..."` (default: `none`)     | Arguments passed to the simulator when it runs                                                              |
+| `MARCH`                | sw, sim, sim-run, post-*-sim    | default: `rv32imac_zicsr`         | Architecture of the compiler (`-march`)                                                                     |
+| `MABI`                 | sw, sim, sim-run, post-*-sim    | default: `ilp32`                  | ABI of the compiler (`-mabi`)                                                                               |
+| `SW_PREFIX`            | sw, sim, sim-run, post-*-sim    | default: `riscv-none-elf-`        | Prefix of the cross-compiler tools                                                                          |
+| `SW_CFLAGS`            | sw, sim, sim-run, post-*-sim    | default: `-O2 -g -mcmodel=medany` | Compiler options                                                                                            |
 | `KEEP_HIERARCHY`       | syn, post-syn-dpa               | `0` (default), `1`                | Preserve module boundaries in the netlist                                                                   |
 | `KEEP_MODULES`         | syn, post-syn-dpa               | `"mod ..."` (default: `none`)     | Preserve only the listed module boundaries and flatten everything below them                                |
 | `BLACKBOX_MODULES`     | syn, post-syn-dpa               | `"mod ..."` (default: `none`)     | Do not elaborate the listed modules; link their netlists from an earlier run                                |

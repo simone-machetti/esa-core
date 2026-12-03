@@ -9,7 +9,8 @@ The first verification of the *netlist* rather than the RTL: the same self-check
 - Post-syn netlist `.v`
 - Functional models of cells `.v` (ASAP7 stdcell verilog + `scripts/post-syn-sim/asap7_seq_behav.v` for sequential cells; with `VT_SWAP=1` the LVT and SLVT cells are simulated with these RVT models)
 - Testbench `.sv` (compiled with `POST_SYN_SIM`)
-- Make parameters: `PROJECT`, `TOP_LEVEL`, `CLK_PERIOD_NS`, `OUT_DIR`, `NETLIST_DIR` (required); `TB`, `PARAMS`, `VCD`, `VT_SWAP` (optional)
+- With `SIM_RTL=1`: the RTL design of `TOP_LEVEL` around the netlist
+- Make parameters: `PROJECT`, `TOP_LEVEL`, `CLK_PERIOD_NS`, `OUT_DIR`, `NETLIST_DIR` (required); `TB`, `PARAMS`, `VCD`, `VT_SWAP`, `SIM_RTL`, `DEFINES`, `SW_DIR`, `SW`, `SIM_ARGS` (optional)
 
 **Outputs**
 
@@ -83,8 +84,7 @@ The last entry is the netlist, whose path `run.sh` sets before compiling:
 ```bash
 NETLIST="${PROJ}/imp/${SEL_NETLIST_DIR}/output/netlist.v"
 if [ "${SEL_VT_SWAP:-0}" != "0" ]; then
-    sed -E "s/_ASAP7_75t_(L|SL)\b/_ASAP7_75t_R/g; s/\(one_\)/(1'b1)/g; s/\(zero_\)/(1'b0)/g" \
-        "${NETLIST}" > "${SIM}/build/netlist.v"
+    sed -E "s/_ASAP7_75t_(L|SL)\b/_ASAP7_75t_R/g" "${NETLIST}" > "${SIM}/build/netlist.v"
     NETLIST="${SIM}/build/netlist.v"
 fi
 export SEL_SIM_NETLIST="${NETLIST}"
@@ -92,7 +92,13 @@ export SEL_SIM_NETLIST="${NETLIST}"
 
 The platform ships Verilog views for the RVT cells only. A netlist from a `VT_SWAP=1` synthesis ([01_syn.md](01_syn.md)) also holds LVT (`_L`) and SLVT (`_SL`) cells, which differ from their RVT twins only in threshold voltage, so with `VT_SWAP=1` the simulation compiles a copy of the netlist with those cell types renamed to their RVT models. In a zero-delay simulation the threshold voltage has no effect, and instance and net names are untouched, so the `activity.vcd` of the copy annotates the real netlist in the power step ([04_post_syn_dpa.md](04_post_syn_dpa.md)), which loads all three libraries.
 
-The same copy restores the constant ties. OpenROAD writes a pin tied to a constant as a connection to a net named `one_` or `zero_` that no cell drives (in a Yosys netlist the same pin reads `1'h1`): the flip-flops' asynchronous set, for example, becomes `.SETN(one_)`. Timing and power analysis do not time those pins and are unaffected, but a simulator sees an undriven set input, which holds every flip-flop of the block at one. The copy connects those pins to `1'b1` and `1'b0` again.
+Constants need no treatment here: synthesis drives every constant with a tie cell ([01_syn.md](01_syn.md)), so the netlist has no undriven net for the simulator to read as 0. Without them, the swap step's netlist left the constant pins on undriven nets (`one_`, `zero_`) and the constant outputs without any driver, and only a simulation of the block inside its design showed it: the outputs that should read 1 read 0.
+
+### A netlist inside the RTL design (`SIM_RTL=1`)
+
+The default mode treats the netlist as the whole design under test. When the synthesized block is one part of a larger RTL design, such as a core inside a system that runs a program, `SIM_RTL=1` builds the simulation the way [00_sim.md](00_sim.md) does and swaps the block for its netlist. `run.sh` writes `build/gate_level.f` (the cell models and the netlist, from `filelist.f`) and hands over to `scripts/sim/build.sh` and `scripts/sim/run.sh`. The build reads that list, and `sources.py` leaves out every RTL file that defines a module the netlist also defines, so the netlist's module takes its place in the hierarchy. Everything else comes from the RTL simulation: the C++ top, `DEFINES`, the program build and its plusargs, `SIM_ARGS`, the run in `output/`. The gate-level options above (`-DPOST_SYN_SIM`, X handling, output splitting, the waivers) are added, and `--trace-underscore` with `VCD=1`, since the netlist's nets are named `_N_`.
+
+The block's ports must keep their names, which they do; a packed-struct port becomes a vector of the same width, which still connects to the struct signal around it. `DEFINES` must be those of the synthesis, or the types around the block no longer match it. Run at the clock period of the synthesis, because the power step reads toggle rates per unit of time from the VCD.
 
 ## Design space
 
@@ -102,13 +108,14 @@ The same copy restores the constant ties. OpenROAD writes a pin tied to a consta
 
 ## Knobs
 
-| Knob          | Where | Default          | Effect / tradeoff                                   |
-| ------------- | ----- | ---------------- | --------------------------------------------------- |
-| `NETLIST_DIR` | make  | —                | Which synthesis run to simulate                     |
-| `TB`          | make  | `tb_<top_level>` | Bench (must contain a `POST_SYN_SIM` branch)        |
-| `PARAMS`      | make  | none             | Bench-side parameters (the netlist itself has none) |
-| `VCD`         | make  | 0                | Dump `activity.vcd` — required by power analysis    |
-| `VT_SWAP`     | make  | 0                | `1` = simulate LVT/SLVT cells with the RVT models   |
+| Knob          | Where | Default          | Effect / tradeoff                                      |
+| ------------- | ----- | ---------------- | ------------------------------------------------------ |
+| `NETLIST_DIR` | make  | —                | Which synthesis run to simulate                        |
+| `TB`          | make  | `tb_<top_level>` | Bench (must contain a `POST_SYN_SIM` branch)           |
+| `PARAMS`      | make  | none             | Bench-side parameters (the netlist itself has none)    |
+| `VCD`         | make  | 0                | Dump `activity.vcd` — required by power analysis       |
+| `VT_SWAP`     | make  | 0                | `1` = simulate LVT/SLVT cells with the RVT models      |
+| `SIM_RTL`     | make  | 0                | `1` = the netlist inside the RTL design of `TOP_LEVEL` |
 
 ## Notes and caveats
 

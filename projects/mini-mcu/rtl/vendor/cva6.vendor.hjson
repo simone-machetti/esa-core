@@ -9,7 +9,7 @@
 
   upstream: {
     url: "git@github.com:simone-machetti/cva6.git",
-    rev: "2e7995fe37e37b07a0d508a52c2d15de3000433d",
+    rev: "ff7e0088da8434e957b04b2eff292aa041cdfe0f",
   },
 
   mapping: [

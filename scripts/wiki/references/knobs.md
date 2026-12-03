@@ -13,6 +13,7 @@ Every tunable of the flow in one place: the make-level parameters, the script-le
 | `NETLIST_DIR` | pnr, post-* | `no_name`        | The producing run to consume (syn for pnr/post-syn, pnr for post-pnr) | [pipeline](../concepts/pipeline.md)     |
 | `VCD_DIR`     | *-dpa       | `no_name`        | The simulation run holding `activity.vcd`                             | [04](../steps/04_post_syn_dpa.md)       |
 | `TB`          | sims, dpas  | `tb_<top_level>` | Bench selection (must follow the bench conventions)                   | [00](../steps/00_sim.md)                |
+| `VCD_SCOPE`   | *-dpa       | `<TB>/dut`       | Instance of the netlist in the VCD                                    | [04](../steps/04_post_syn_dpa.md)       |
 
 ## Timing intent
 
@@ -30,11 +31,12 @@ Every tunable of the flow in one place: the make-level parameters, the script-le
 
 ## Simulation
 
-| Knob         | Steps         | Default | Effect                                                                                                                                                  | Doc                      |
-| ------------ | ------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| `PARAMS`     | sim, syn, GLS | none    | Elaboration parameters — the design-size dial                                                                                                           | [00](../steps/00_sim.md) |
-| `VCD`        | sims          | 0       | Activity dump. ↑runtime, large files; required by the dpa steps                                                                                         | [00](../steps/00_sim.md) |
-| `BUILD_JOBS` | make          | 0       | Verilator compile jobs; `0` = every core. A gate-level netlist of a few hundred thousand cells can exhaust the memory with that many parallel compilers | [00](../steps/00_sim.md) |
+| Knob         | Steps         | Default | Effect                                                                                                                                                  | Doc                               |
+| ------------ | ------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `PARAMS`     | sim, syn, GLS | none    | Elaboration parameters — the design-size dial                                                                                                           | [00](../steps/00_sim.md)          |
+| `SIM_RTL`    | GLS           | 0       | `1` = simulate the netlist inside the RTL design of `TOP_LEVEL`, built as the RTL simulation (program, `DEFINES`, C++ top)                              | [02](../steps/02_post_syn_sim.md) |
+| `VCD`        | sims          | 0       | Activity dump. ↑runtime, large files; required by the dpa steps                                                                                         | [00](../steps/00_sim.md)          |
+| `BUILD_JOBS` | make          | 0       | Verilator compile jobs; `0` = every core. A gate-level netlist of a few hundred thousand cells can exhaust the memory with that many parallel compilers | [00](../steps/00_sim.md)          |
 
 ## Synthesis
 

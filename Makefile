@@ -10,6 +10,7 @@ TB                   ?= tb_$(TOP_LEVEL)
 OUT_DIR              ?= no_name
 NETLIST_DIR          ?= no_name
 VCD_DIR              ?= no_name
+VCD_SCOPE            ?= $(TB)/dut
 CLK_PERIOD_NS        ?= 1
 CORNER               ?= TT
 SETUP_MARGIN_PCT     ?= 0
@@ -27,6 +28,7 @@ SWAP_REPAIRS         ?= 1
 SWAP_SIZEUP          ?= 0
 ABC_SCRIPT           ?= abc
 VCD                  ?= 0
+SIM_RTL              ?= 0
 BUILD_JOBS           ?= 0
 CORE_UTIL            ?= 40
 ASPECT_RATIO         ?= 1.0
@@ -76,6 +78,7 @@ export SEL_TB                   := $(TB)
 export SEL_OUT_DIR              := $(OUT_DIR)
 export SEL_NETLIST_DIR          := $(NETLIST_DIR)
 export SEL_VCD_DIR              := $(VCD_DIR)
+export SEL_VCD_SCOPE            := $(VCD_SCOPE)
 export SEL_CLK_PERIOD_NS        := $(CLK_PERIOD_NS)
 export SEL_CORNER               := $(CORNER)
 export SEL_SETUP_MARGIN_PCT     := $(SETUP_MARGIN_PCT)
@@ -93,6 +96,7 @@ export SEL_SWAP_REPAIRS         := $(SWAP_REPAIRS)
 export SEL_SWAP_SIZEUP          := $(SWAP_SIZEUP)
 export SEL_ABC_SCRIPT           := $(ABC_SCRIPT)
 export SEL_VCD                  := $(VCD)
+export SEL_SIM_RTL              := $(SIM_RTL)
 export SEL_BUILD_JOBS           := $(BUILD_JOBS)
 export SEL_CORE_UTIL            := $(CORE_UTIL)
 export SEL_ASPECT_RATIO         := $(ASPECT_RATIO)
@@ -193,7 +197,7 @@ post-syn-sta: clean-imp
 	mkdir -p $(PROJ_DIR)/imp/$(OUT_DIR)/output && \
 	sta -no_splash -exit $(REPO_HOME)/scripts/post-syn-sta/run.tcl | tee $(PROJ_DIR)/imp/$(OUT_DIR)/output/opensta.log
 
-post-syn-sim: clean-sim
+post-syn-sim: clean-sim sw-pkg
 	cd $(REPO_HOME)/scripts/post-syn-sim && \
 	mkdir -p $(PROJ_DIR)/sim/$(OUT_DIR) && \
 	mkdir -p $(PROJ_DIR)/sim/$(OUT_DIR)/build && \
@@ -217,7 +221,7 @@ post-pnr-sta: clean-imp
 	mkdir -p $(PROJ_DIR)/imp/$(OUT_DIR)/output && \
 	sta -no_splash -exit $(REPO_HOME)/scripts/post-pnr-sta/run.tcl | tee $(PROJ_DIR)/imp/$(OUT_DIR)/output/opensta.log
 
-post-pnr-sim: clean-sim
+post-pnr-sim: clean-sim sw-pkg
 	cd $(REPO_HOME)/scripts/post-pnr-sim && \
 	mkdir -p $(PROJ_DIR)/sim/$(OUT_DIR) && \
 	mkdir -p $(PROJ_DIR)/sim/$(OUT_DIR)/build && \

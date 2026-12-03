@@ -159,6 +159,12 @@ if {$env(SEL_LINK_BLACKBOXES) ne "0"} {
 }
 
 # -----------------------------------------------------------------------------
+# Drive constants with tie cells
+# -----------------------------------------------------------------------------
+yosys "setundef -zero"
+yosys "hilomap -hicell TIEHIx1_ASAP7_75t_R H -locell TIELOx1_ASAP7_75t_R L"
+
+# -----------------------------------------------------------------------------
 # Generate hierarchical area report
 # -----------------------------------------------------------------------------
 set stat_libs ""
@@ -175,6 +181,10 @@ if {!$partial_flatten && $env(SEL_KEEP_HIERARCHY) eq "0"} {
     yosys "opt_clean"
     yosys "rename -hide"
 }
+
+yosys "splitnets"
+yosys "opt_clean -purge"
+yosys "insbuf -buf BUFx2_ASAP7_75t_R A Y"
 
 # -----------------------------------------------------------------------------
 # Write synthesized netlist

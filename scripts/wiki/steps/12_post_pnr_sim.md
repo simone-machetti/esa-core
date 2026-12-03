@@ -10,7 +10,7 @@ The functional check of the *implemented* design: the routed netlist — reshape
 - Functional models of cells `.v`
 - Testbench `.sv` (compiled with `POST_SYN_SIM`)
 - Hardened-block routed netlists `.v` (`MACRO_DIRS`, hierarchical results)
-- Make parameters: `PROJECT`, `TOP_LEVEL`, `CLK_PERIOD_NS`, `OUT_DIR`, `NETLIST_DIR` (required); `TB`, `PARAMS`, `VCD`, `MACRO_DIRS` (optional)
+- Make parameters: `PROJECT`, `TOP_LEVEL`, `CLK_PERIOD_NS`, `OUT_DIR`, `NETLIST_DIR` (required); `TB`, `PARAMS`, `VCD`, `MACRO_DIRS`, `SIM_RTL`, `DEFINES`, `SW_DIR`, `SW`, `SIM_ARGS` (optional)
 
 **Outputs**
 
@@ -73,6 +73,7 @@ As for the post-syn step, plus the specifically post-route option: **SDF-annotat
 | `MACRO_DIRS`  | make  | none             | Blocks' netlists to stitch in (hierarchical results) |
 | `TB`          | make  | `tb_<top_level>` | Bench (same `POST_SYN_SIM` branch as post-syn GLS)   |
 | `VCD`         | make  | 0                | Activity dump for post-route power analysis          |
+| `SIM_RTL`     | make  | 0                | `1` = the netlist inside the RTL design, as post-syn |
 
 ## Notes and caveats
 

@@ -36,7 +36,7 @@ Logic synthesis to the ASAP7 standard-cell library (`make syn`). With `VT_SWAP=1
 
 **Outputs**
 
-- Post-syn netlist `.v` (`output/netlist.v`; with `VT_SWAP=1` the swapped netlist, the Yosys one kept as `output/netlist_rvt.v`)
+- Post-syn netlist `.v` (`output/netlist.v`; with `VT_SWAP=1` the swapped netlist, the Yosys one kept as `output/netlist_rvt.v`), every constant driven by a tie cell
 - Synthesis log (`output/yosys.log`; `output/openroad.log` with `VT_SWAP=1`)
 - Area report (`report/area.rpt`)
 - Swap report (`report/vt_swap.rpt`, `VT_SWAP=1` only)
@@ -52,7 +52,8 @@ Gate-level functional simulation of the synthesized netlist (`make post-syn-sim`
 - Post-syn netlist `.v`
 - Functional models of cells `.v` (ASAP7 stdcell verilog + `scripts/post-syn-sim/asap7_seq_behav.v` for sequential cells; with `VT_SWAP=1` the LVT and SLVT cells are simulated with these RVT models)
 - Testbench `.sv` (compiled with `POST_SYN_SIM`)
-- Make parameters: `PROJECT`, `TOP_LEVEL`, `CLK_PERIOD_NS`, `OUT_DIR`, `NETLIST_DIR` (required); `TB`, `PARAMS`, `VCD`, `VT_SWAP` (optional)
+- With `SIM_RTL=1`: the RTL design of `TOP_LEVEL` around the netlist, without the RTL of the modules the netlist defines, built as in SIM (C++ top, `DEFINES`, program from `SW_DIR`)
+- Make parameters: `PROJECT`, `TOP_LEVEL`, `CLK_PERIOD_NS`, `OUT_DIR`, `NETLIST_DIR` (required); `TB`, `PARAMS`, `VCD`, `VT_SWAP`, `SIM_RTL`, `DEFINES`, `SW_DIR`, `SW`, `SIM_ARGS` (optional)
 
 **Outputs**
 
@@ -82,9 +83,9 @@ VCD-based dynamic power analysis of the synthesized netlist (`make post-syn-dpa`
 
 - Post-syn netlist `.v`
 - Library of cells `.lib` (Liberty of the `CORNER`, RVT; with `VT_SWAP=1` also LVT and SLVT)
-- Post-syn switching activity `.vcd` (annotated onto scope `<TB>/dut`)
+- Post-syn switching activity `.vcd` (annotated onto scope `VCD_SCOPE`, default `<TB>/dut`)
 - Constraints, generated inline (as in POST-SYN-STA)
-- Make parameters: `PROJECT`, `TOP_LEVEL`, `CLK_PERIOD_NS`, `OUT_DIR`, `NETLIST_DIR`, `VCD_DIR` (required); `TB`, `KEEP_HIERARCHY`, `KEEP_MODULES`, `BLACKBOX_MODULES`, `IO_DELAY_PCT`, `SDC`, `VT_SWAP`, `CORNER` (optional)
+- Make parameters: `PROJECT`, `TOP_LEVEL`, `CLK_PERIOD_NS`, `OUT_DIR`, `NETLIST_DIR`, `VCD_DIR` (required); `TB`, `VCD_SCOPE`, `KEEP_HIERARCHY`, `KEEP_MODULES`, `BLACKBOX_MODULES`, `IO_DELAY_PCT`, `SDC`, `VT_SWAP`, `CORNER` (optional)
 
 **Outputs**
 
@@ -126,7 +127,8 @@ Gate-level functional simulation of the routed netlist (`make post-pnr-sim`). Sa
 - Functional models of cells `.v`
 - Testbench `.sv` (compiled with `POST_SYN_SIM`)
 - Hardened-block routed netlists `.v` (`MACRO_DIRS`, hierarchical results)
-- Make parameters: `PROJECT`, `TOP_LEVEL`, `CLK_PERIOD_NS`, `OUT_DIR`, `NETLIST_DIR` (required); `TB`, `PARAMS`, `VCD`, `MACRO_DIRS` (optional)
+- With `SIM_RTL=1`: the RTL design of `TOP_LEVEL` around the netlist, as in POST-SYN-SIM
+- Make parameters: `PROJECT`, `TOP_LEVEL`, `CLK_PERIOD_NS`, `OUT_DIR`, `NETLIST_DIR` (required); `TB`, `PARAMS`, `VCD`, `MACRO_DIRS`, `SIM_RTL`, `DEFINES`, `SW_DIR`, `SW`, `SIM_ARGS` (optional)
 
 **Outputs**
 
@@ -162,7 +164,7 @@ Parasitics-accurate dynamic power analysis of the routed design (`make post-pnr-
 - Post-pnr switching activity `.vcd` (from POST-PNR-SIM)
 - Constraints, generated inline, clocks propagated
 - Hardened-block routed netlists `.v` + parasitics `.spef` (`MACRO_DIRS`, hierarchical results: the blocks are linked in full and annotated per instance, so macro internals are analyzed with real power tables)
-- Make parameters: `PROJECT`, `TOP_LEVEL`, `CLK_PERIOD_NS`, `OUT_DIR`, `NETLIST_DIR`, `VCD_DIR` (required); `TB`, `MACRO_DIRS`, `IO_DELAY_PCT`, `SDC`, `CORNER` (optional)
+- Make parameters: `PROJECT`, `TOP_LEVEL`, `CLK_PERIOD_NS`, `OUT_DIR`, `NETLIST_DIR`, `VCD_DIR` (required); `TB`, `VCD_SCOPE`, `MACRO_DIRS`, `IO_DELAY_PCT`, `SDC`, `CORNER` (optional)
 
 **Outputs**
 
