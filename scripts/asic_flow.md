@@ -26,7 +26,7 @@ Logic synthesis to the ASAP7 standard-cell library (`make syn`). With `VT_SWAP=1
 
 **Inputs**
 
-- RTL files `.sv`
+- RTL files `.sv` and `.v`
 - Library of cells `.lib` (Liberty, five ASAP7 NLDM RVT groups of the `CORNER` (TT by default, FF or SS): SEQ, SIMPLE, INVBUF, AO, OA; with `VT_SWAP=1` also LVT and SLVT)
 - Latch technology map `.v` (`$ASAP7_HOME/yoSys/cells_latch_R.v`)
 - Previously synthesized netlists `imp/<mod>/output/netlist.v` (blackbox linking; `imp/<mod>_vt_syn/` first with `VT_SWAP=1`)

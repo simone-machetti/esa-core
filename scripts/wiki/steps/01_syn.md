@@ -6,7 +6,7 @@ Synthesis translates behavioral RTL into a netlist of standard cells from the ta
 
 **Inputs**
 
-- RTL files `.sv`
+- RTL files `.sv` and `.v`
 - Library of cells `.lib` (Liberty, five ASAP7 NLDM RVT groups of the `CORNER`: SEQ, SIMPLE, INVBUF, AO, OA; with `VT_SWAP=1` also the same groups in LVT and SLVT)
 - Latch technology map `.v` (`$ASAP7_HOME/yoSys/cells_latch_R.v`)
 - Previously synthesized netlists `imp/<mod>/output/netlist.v` (blackbox linking)
@@ -80,7 +80,7 @@ The five groups of the selected corner (`CORNER`, TT by default), plain file whe
 
 ```tcl
 set rtl_dir "$env(REPO_HOME)/projects/$env(SEL_PROJECT)/rtl"
-set rtl_files [lsort [split [exec find $rtl_dir -name "*.sv"] "\n"]]
+set rtl_files [lsort [split [exec find $rtl_dir ( -name "*.sv" -o -name "*.v" )] "\n"]]
 
 set inc_flags ""
 foreach dir [lsort [split [exec find $rtl_dir -type d] "\n"]] {
@@ -88,7 +88,7 @@ foreach dir [lsort [split [exec find $rtl_dir -type d] "\n"]] {
 }
 ```
 
-All project RTL, all subdirectories as include paths — sorted for reproducibility.
+All project RTL, SystemVerilog (`.sv`) and Verilog (`.v`) files alike, all subdirectories as include paths — sorted for reproducibility. The Verilog files matter for vendored IP written in plain Verilog, such as the T-Head division units of the CVA6 FPU; the slang front end reads them as SystemVerilog, of which Verilog-2005 is a subset.
 
 ```tcl
 set g_flags ""
@@ -498,7 +498,7 @@ if {$::env(SEL_BLACKBOX_MODULES) ne "none"} {
 }
 ```
 
-The swapped netlist, together with `report/vt_swap.rpt` (cells, area, worst slack and cells per flavour before buffering, after buffering, after each swap call and at the end). On a blackbox run the per-instance copies of a linked component are identical to it, since its cells are dont-touch, so the step drops their definitions and points their instances back at the component's own module (the `copies` map, filled while marking the components): the netlist keeps one module per component, as Yosys wrote it, instead of one per instance — which would multiply the netlist size and, above all, the compile time of a gate-level simulation. The same pass writes the constant ties back as constants: OpenROAD writes a pin tied to 0 or 1 as a connection to a net named `zero_` or `one_` that it never drives, and in a hierarchical netlist it prefixes that name with an instance path (`\<instance>/one_`), which the flat-netlist rewrite of the gate-level simulation ([02_post_syn_sim.md](02_post_syn_sim.md)) does not recognize; left as is, a two-state simulator drives such a pin to 0 (the set input of every glue register).
+The swapped netlist, together with `report/vt_swap.rpt` (cells, area, worst slack and cells per flavour before buffering, after buffering, after each swap call and at the end). On a blackbox run the per-instance copies of a linked component are identical to it, since its cells are dont-touch, so the step drops their definitions and points their instances back at the component's own module (the `copies` map, filled while marking the components): the netlist keeps one module per component, as Yosys wrote it, instead of one per instance — which would multiply the netlist size and, above all, the compile time of a gate-level simulation. The same pass writes constant ties back as constants: OpenROAD writes a pin tied to 0 or 1 as a connection to a net named `zero_` or `one_` that it never drives, prefixed with an instance path in a hierarchical netlist (`\<instance>/one_`). Since synthesis drives every constant with a tie cell, such nets no longer occur; the rewrite stays as a safety net, because a two-state simulator would read such a pin as 0.
 
 ## Design space
 
@@ -536,7 +536,7 @@ The swapped netlist, together with `report/vt_swap.rpt` (cells, area, worst slac
 
 - ABC treats flip-flop outputs as primary inputs of the combinational network and **does not buffer their fanout** — a synthesized netlist can carry huge-fanout register-driven nets with correspondingly bad pre-layout slews. This is a known property, repaired in P&R (`repair_design`), and the reason pre-layout STA of large flat/linked netlists must be read with care ([03_post_syn_sta.md](03_post_syn_sta.md)). `VT_SWAP=1` component runs buffer the input-driven high-fanout nets already in synthesis; the boundary nets between linked components then stay clean as long as each component buffers its own inputs, and a `VT_SWAP=1` blackbox run upsizes the parent's drivers of those nets against their real loads (it inserts no buffers there, so a net too heavy for the largest cell of its driver's function still needs a buffer at the component's input).
 - The swap step's resizer has two traps on an unplaced netlist: `repair_design -pre_placement` buffers by gain on almost every net (thousands of buffers, worse timing) and ignores `-buffer_gain`, hence the single-point placement and plain `repair_design`; and `insert_buffer` crashes while generating names unless it receives explicit `-buffer_name`/`-net_name`.
-- The swap cannot add cells or area, but it adds leakage (power analysis needs all three flavours loaded), and the post-synthesis simulation and power steps still load RVT models only.
+- The swap adds leakage (power analysis then needs all three flavours loaded, `VT_SWAP=1`), and with `SWAP_SIZEUP=1` it also adds area. Gate-level simulation has functional models for RVT cells only and uses them for all three flavours.
 - Yosys substitutes `{D}` only in inline ABC scripts; a literal `{D}` inside a `-script` file reaches ABC unexpanded and corrupts `map`'s option parsing — the reason this flow resolves the template itself and archives `output/abc.script`.
 - Measured on this flow, explicit delay targets produce mapping identical to the default across a wide target range: classic `map` is already delay-oriented. Synthesis-side timing leverage is therefore limited; real timing QoR comes from P&R repair.
 - Blackbox linking requires the component run to predate the top run — and a component RTL change requires re-running the component first (the error message encodes the discipline).

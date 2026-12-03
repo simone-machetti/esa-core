@@ -44,10 +44,10 @@ foreach lib [concat $rvt_libs $vt_libs] {
 }
 
 # -----------------------------------------------------------------------------
-# Read SystemVerilog sources
+# Read SystemVerilog and Verilog sources
 # -----------------------------------------------------------------------------
 set rtl_dir "$env(REPO_HOME)/projects/$env(SEL_PROJECT)/rtl"
-set rtl_files [lsort [split [exec find $rtl_dir -name "*.sv"] "\n"]]
+set rtl_files [lsort [split [exec find $rtl_dir ( -name "*.sv" -o -name "*.v" )] "\n"]]
 
 set inc_flags ""
 foreach dir [lsort [split [exec find $rtl_dir -type d] "\n"]] {

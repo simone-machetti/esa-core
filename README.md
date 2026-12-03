@@ -355,7 +355,7 @@ make syn TOP_LEVEL=<top_level> OUT_DIR=<name> [CLK_PERIOD_NS=<val>] [CORNER=<TT|
 | `IO_DELAY_PCT`     | no (default: 0)   | Swap step: input/output delay on the data ports, percent of the period                                                                                                                                                                    |
 | `SDC`              | no                | Swap step: project constraint file sourced after the generated constraints (timing budget)                                                                                                                                                |
 
-Outputs go to `projects/<PROJECT>/imp/<OUT_DIR>/`.
+Outputs go to `projects/<PROJECT>/imp/<OUT_DIR>/`. Every `.sv` and `.v` file under `rtl/` is read. In the netlist every constant is driven by a tie cell, so the steps that follow, OpenROAD among them, keep it.
 
 #### Netlist hierarchy
 

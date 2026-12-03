@@ -129,13 +129,13 @@ set_wire_rc -clock  -resistance 5.13971E-02 -capacitance 1.44549E-01
 
 ## Knobs
 
-| Knob               | Where             | Default                  | Effect / tradeoff                                                                     |
-| ------------------ | ----------------- | ------------------------ | ------------------------------------------------------------------------------------- |
-| `ASAP7_HOME`       | make              | `$PDK_HOME/vendor/asap7` | The cell library: liberty, cell LEF, GDS, simulation models                           |
-| `BEOL`             | make              | asap7                    | The metal stack: `$PDK_HOME/beol/<name>`, or the stock stack for `asap7`              |
-| `CORNER`           | make              | TT                       | Liberty corner of every step (TT, FF or SS); one corner per run                       |
-| VT flavors loaded  | `VT_SWAP`         | RVT only                 | `1` = RVT + LVT + SLVT in synthesis and post-syn sim, STA and power: speed vs leakage |
-| NLDM vs CCS        | script file lists | NLDM                     | Model fidelity vs runtime                                                             |
+| Knob              | Where             | Default                  | Effect / tradeoff                                                                     |
+| ----------------- | ----------------- | ------------------------ | ------------------------------------------------------------------------------------- |
+| `ASAP7_HOME`      | make              | `$PDK_HOME/vendor/asap7` | The cell library: liberty, cell LEF, GDS, simulation models                           |
+| `BEOL`            | make              | asap7                    | The metal stack: `$PDK_HOME/beol/<name>`, or the stock stack for `asap7`              |
+| `CORNER`          | make              | TT                       | Liberty corner of every step (TT, FF or SS); one corner per run                       |
+| VT flavors loaded | `VT_SWAP`         | RVT only                 | `1` = RVT + LVT + SLVT in synthesis and post-syn sim, STA and power: speed vs leakage |
+| NLDM vs CCS       | script file lists | NLDM                     | Model fidelity vs runtime                                                             |
 
 ## Notes and caveats
 
